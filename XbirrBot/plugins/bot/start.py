@@ -1,3 +1,5 @@
+import time
+
 from pyrogram import filters
 from pyrogram.types import InlineKeyboardButton, InlineKeyboardMarkup, Message
 
@@ -14,6 +16,18 @@ from config import START_IMG_URL, SUPPORT_CHAT
 
 ONBOARDING_PAYOUT_STATE = {}
 ONBOARDING_PAYOUT_DATA = {}
+ONBOARDING_STATE_TTL_SECONDS = 3600
+
+
+def cleanup_onboarding_state():
+    now = time.time()
+    expired_users = [
+        user_id
+        for user_id, state in ONBOARDING_PAYOUT_STATE.items()
+        if now - state.get("updated_at", now) > ONBOARDING_STATE_TTL_SECONDS
+    ]
+    for user_id in expired_users:
+        ONBOARDING_PAYOUT_STATE.pop(user_id, None)
 
 
 def build_main_keyboard(bot_username: str, is_new_user: bool = False):
@@ -128,6 +142,7 @@ async def start_group(client, message: Message, _):
 
 @app.on_callback_query(filters.regex("^onboard_"))
 async def onboarding_callback(client, callback_query):
+    cleanup_onboarding_state()
     data = callback_query.data
     user_id = callback_query.from_user.id
 
@@ -141,7 +156,10 @@ async def onboarding_callback(client, callback_query):
         return
 
     if data == "onboard_telebirr":
-        ONBOARDING_PAYOUT_STATE[user_id] = "telebirr"
+        ONBOARDING_PAYOUT_STATE[user_id] = {
+            "method": "telebirr",
+            "updated_at": time.time(),
+        }
         await callback_query.edit_message_text(
             "💳 <b>Enter your Telebirr number</b>\n"
             "Format: 09XXXXXXXX or +2519XXXXXXXX\n\n"
@@ -166,7 +184,10 @@ async def onboarding_callback(client, callback_query):
         return
 
     if data == "onboard_cbe":
-        ONBOARDING_PAYOUT_STATE[user_id] = "cbe"
+        ONBOARDING_PAYOUT_STATE[user_id] = {
+            "method": "cbe",
+            "updated_at": time.time(),
+        }
         await callback_query.edit_message_text(
             "🏦 <b>Enter your CBE account number</b>\n"
             "Format: 13-digit account number\n\n"
@@ -204,10 +225,15 @@ async def onboarding_callback(client, callback_query):
 
 @app.on_message(filters.private & filters.text)
 async def onboarding_payout_input(client, message: Message):
+    cleanup_onboarding_state()
     user_id = message.from_user.id
-    selected_method = ONBOARDING_PAYOUT_STATE.get(user_id)
+    selected_state = ONBOARDING_PAYOUT_STATE.get(user_id)
+    selected_method = selected_state.get("method") if selected_state else None
 
     if not selected_method:
+        return
+
+    if message.text.startswith("/"):
         return
 
     value = message.text.strip()
