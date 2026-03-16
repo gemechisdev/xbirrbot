@@ -1,4 +1,4 @@
-# StarterBot – Minimal Python runtime
+# XbirrBot – Minimal Python runtime
 FROM python:3.11-slim
 
 RUN useradd -m -u 10014 -s /bin/bash appuser

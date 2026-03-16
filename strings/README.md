@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Multi-language localization system for StarterBot. All user-facing text is stored in YAML files and loaded at startup.
+Multi-language localization system for XbirrBot. All user-facing text is stored in YAML files and loaded at startup.
 
 ## Structure
 
@@ -40,14 +40,14 @@ welcome = _["start_1"].format(user_name, bot_name)
 ### In Handlers (via @language decorator)
 
 ```python
-from StarterBot.utils.decorators.language import language
+from XbirrBot.utils.decorators.language import language
 
 @app.on_message(filters.command("hello"))
 @language
 async def hello(client, message, _):
     await message.reply(_["start_1"].format(
         message.from_user.first_name,
-        "StarterBot"
+        "XbirrBot"
     ))
 ```
 

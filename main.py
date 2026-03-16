@@ -1,7 +1,7 @@
 """
-StarterBot – Main entry point
+XbirrBot – Main entry point
 ==============================
-Launches the bot as a subprocess (`python -m StarterBot`) and exposes
+Launches the bot as a subprocess (`python -m XbirrBot`) and exposes
 a lightweight FastAPI server for health checks and keep-alive pings.
 The bot is automatically restarted on crash.
 """
@@ -23,7 +23,7 @@ import uvicorn
 # ---------------------------------------------------------------------------
 PORT = int(os.getenv("PORT", 8000))
 
-app = FastAPI(title="StarterBot")
+app = FastAPI(title="XbirrBot")
 
 bot_process = None
 bot_start_time = None
@@ -62,7 +62,7 @@ def run_bot() -> None:
 
     while True:
         try:
-            cmd = [sys.executable, "-m", "StarterBot"]
+            cmd = [sys.executable, "-m", "XbirrBot"]
             log_message(f"Starting bot: {' '.join(cmd)}")
 
             bot_process = subprocess.Popen(
@@ -120,7 +120,7 @@ def run_bot() -> None:
 
 @app.get("/")
 async def root():
-    return {"message": "StarterBot is running"}
+    return {"message": "XbirrBot is running"}
 
 
 @app.get("/health")
@@ -155,7 +155,7 @@ async def ping_get():
 # ---------------------------------------------------------------------------
 
 if __name__ == "__main__":
-    log_message("Starting StarterBot main process")
+    log_message("Starting XbirrBot main process")
     bot_thread = threading.Thread(target=run_bot, daemon=True)
     bot_thread.start()
     log_message(f"Uvicorn listening on 0.0.0.0:{PORT}")
