@@ -1,0 +1,42 @@
+# Byte-compiled / cached
+__pycache__/
+*.pyc
+*.pyo
+
+# Environment
+.env
+
+# Logs
+log.txt
+
+# Data directories
+downloads/
+cache/
+
+# IDE / Editor
+.idea/
+.vscode/
+
+# Node
+node_modules/
+
+# Python packaging
+*.egg-info/
+dist/
+build/
+
+# OS
+.DS_Store
+
+# Sessions
+*.session
+*.session-journal
+
+# Virtual environments
+venv/
+.venv/
+
+# Misc
+tmp/
+.pytest_cache/
+raw_files/

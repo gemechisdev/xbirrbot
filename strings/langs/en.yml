@@ -1,0 +1,122 @@
+name: 🇺🇸 English
+
+# ─── Start Messages ─────────────────────────────────────────
+start_1: "👋 <b>Hey {0}!</b>\n\nI'm <b>{1}</b> — your versatile Telegram bot! 🤖\n\nHit /help to see what I can do ✨"
+start_2: "👋 <b>Hey!</b> Thanks for adding me to <b>{0}</b>! 🎉\n\nType /help to get started or /settings to configure me ⚙️"
+
+# ─── Help Messages ──────────────────────────────────────────
+help_1: "📊 <b><u>General Commands</u></b>\n\n/start — Start the bot\n/help — View this help menu\n/ping — Check bot response time\n/id — Get chat or user ID\n/info — Show user info\n/alive — Check bot status\n/ask — Ask AI a question\n/stats — View bot statistics\n/language — Change bot language"
+help_2: "🔐 <b><u>Sudo Commands</u></b>\n\n/broadcast — Broadcast a message\n/send — Send message to a chat\n/react — React to a message\n/blacklistchat — Blacklist a chat\n/whitelistchat — Whitelist a chat\n/blacklistedchat — List blacklisted chats\n/block — Block a user\n/unblock — Unblock a user\n/blockedusers — List blocked users\n/logs — Get bot logs\n/logger — Toggle logging\n/maintenance — Toggle maintenance mode\n/restart — Restart the bot\n/concurrent — Task stats\n/sudolist — List sudo users\n/addsudo — Add a sudo user\n/delsudo — Remove a sudo user"
+help_3: "⚙️ <b><u>Settings</u></b>\n\n/language — Change bot language\n/settings — Open settings panel"
+help_4: "ℹ️ <b><u>About</u></b>\n\n/alive — Check if bot is online\n/stats — View bot statistics\n/concurrent — Concurrent task stats"
+
+# ─── Ping ────────────────────────────────────────────────────
+ping_1: "🏓 <b>Pong!</b>\n\n<b>Response time:</b> <code>{0}ms</code>"
+
+# ─── Settings ────────────────────────────────────────────────
+settings_1: "⚙️ <b>Settings for {0}</b>"
+settings_2: "🌐 <b>Language:</b> {0}"
+
+# ─── Error ───────────────────────────────────────────────────
+error_1: "💀 Oops, something broke while processing your request.\n\nException: <code>{0}</code>"
+
+# ─── General (used by decorators) ────────────────────────────
+general_1: "🤔 Reply to a user's message or give me a username/user ID."
+general_3: "🤖 You're sending commands as an anonymous admin. Please send as yourself to use admin commands."
+general_4: "🔒 You need admin rights to use this command."
+
+# ─── Language ────────────────────────────────────────────────
+lang_1: "🌐 Pick a language for <b>{0}</b> (ID: <code>{1}</code>)."
+lang_2: "✅ Language changed!"
+lang_3: "💀 Failed to change language."
+lang_4: "🤔 You are already using this language."
+
+# ─── Stats ───────────────────────────────────────────────────
+gstats_1: "📊 Getting {0} stats…"
+gstats_2: "📊 Tap the buttons below to check {0} stats."
+gstats_3: "<b><u>{0} Stats:</u></b>\n\n<b>Chats:</b> <code>{1}</code>\n<b>Users:</b> <code>{2}</code>\n<b>Queries:</b> <code>{3}</code>\n<b>Modules:</b> <code>{4}</code>\n<b>Sudoers:</b> <code>{5}</code>\n<b>Blocked:</b> <code>{6}</code>"
+gstats_4: "🔒 This button is for sudoers only."
+gstats_5: "<b><u>{0} System Stats:</u></b>\n\n<b>Modules:</b> <code>{1}</code>\n<b>Platform:</b> <code>{2}</code>\n<b>RAM:</b> <code>{3}</code>\n<b>Physical cores:</b> <code>{4}</code>\n<b>Total cores:</b> <code>{5}</code>\n<b>CPU frequency:</b> <code>{6}</code>\n\n<b>Python:</b> <code>{7}</code>\n<b>Pyrogram:</b> <code>{8}</code>\n\n<b>Storage total:</b> <code>{9} GiB</code>\n<b>Storage used:</b> <code>{10} GiB</code>\n<b>Storage free:</b> <code>{11} GiB</code>\n\n<b>Served chats:</b> <code>{12}</code>\n<b>Served users:</b> <code>{13}</code>\n<b>Blocked users:</b> <code>{14}</code>\n<b>Sudo users:</b> <code>{15}</code>\n\n<b>DB size:</b> <code>{16} MB</code>\n<b>DB storage:</b> <code>{17} MB</code>\n<b>DB collections:</b> <code>{18}</code>\n<b>DB keys:</b> <code>{19}</code>"
+
+# ─── Stats Buttons ───────────────────────────────────────────
+SA_B_1: "Overall Stats"
+SA_B_2: "☁️ System"
+SA_B_3: "🔮 Overall"
+
+# ─── Sudo ────────────────────────────────────────────────────
+sudo_1: "🤔 {0} is already a sudo user."
+sudo_2: "✅ Added {0} to sudo users list!"
+sudo_3: "🤔 {0} is not a sudo user."
+sudo_4: "✅ Removed {0} from sudo users list."
+sudo_5: "<u><b>🥀 Owner:</b></u>\n"
+sudo_6: "\n<u><b>✨ Sudo Users:</b></u>\n"
+sudo_7: "📭 No sudo users found."
+sudo_8: "💀 Operation failed."
+
+# ─── Block ───────────────────────────────────────────────────
+block_1: "🤔 {0} is already blocked."
+block_2: "🚫 {0} is now blocked."
+block_3: "🤔 {0} is not in blocked users list."
+block_4: "✅ Unblocked {0}."
+block_5: "📭 No blocked users found."
+block_6: "⏳ Getting blocked users list…"
+block_7: "<b>🚫 Blocked Users:</b>\n\n"
+
+# ─── Blacklist ───────────────────────────────────────────────
+black_1: "<b>Usage:</b>\n\n/blacklistchat [chat ID]"
+black_2: "🤔 This chat is already blacklisted."
+black_3: "✅ Chat blacklisted."
+black_4: "<b>Usage:</b>\n\n/whitelistchat [chat ID]"
+black_5: "🤔 This chat is not blacklisted."
+black_6: "✅ Chat removed from blacklist."
+black_7: "📋 Blacklisted chats:\n\n"
+black_8: "📭 No blacklisted chats on {0}."
+black_9: "💀 Something went wrong."
+
+# ─── Maintenance ─────────────────────────────────────────────
+maint_1: "<b>Usage:</b>\n/maintenance [enable | disable]"
+maint_2: "🔧 {0} maintenance mode ON."
+maint_3: "✅ {0} maintenance mode OFF."
+maint_4: "🤔 Maintenance mode is already ON."
+maint_5: "🤔 Maintenance mode is already OFF."
+
+# ─── Logger ──────────────────────────────────────────────────
+log_1: "<b>Usage:</b>\n/logger [enable | disable]"
+log_2: "✅ Logging enabled."
+log_3: "🔇 Logging disabled."
+
+# ─── Broadcast ───────────────────────────────────────────────
+broad_1: "📢 Broadcasting started…"
+broad_2: "<b>Usage:</b>\n\n/broadcast [message or reply to a message]"
+broad_3: "✅ Broadcasted to {0} chats with {1} pins."
+broad_4: "✅ Broadcasted to {0} users."
+broad_5: "📢 Starting assistant broadcast…"
+broad_6: "➻ Assistant broadcast:\n\n"
+broad_7: "✅ Assistant {0} broadcasted in {1} chats."
+broad_8: "🤔 Give me something to broadcast!"
+
+# ─── Server / Restart / Logs ─────────────────────────────────
+server_1: "💀 Failed to get logs."
+server_8: "🔄 {0} is restarting… Please wait."
+
+# ─── Send ────────────────────────────────────────────────────
+send_1: "📨 Sending message…"
+send_2: "<b>Usage:</b>\n\n<code>/send [chat_id or @username] [message]</code>\n<code>/send [chat_id or @username]</code> (reply to a message)\n\nOptional flags: <code>-pin</code>, <code>-pinloud</code>"
+send_3: "✅ Message sent to <b>{0}</b>."
+send_4: "❌ Failed to send message to <b>{0}</b>.\n\nError: <code>{1}</code>"
+send_5: "🤔 Give me something to send!"
+send_6: "✅ Message sent and pinned in <b>{0}</b>."
+send_7: "✅ Message sent to <b>{0}</b> as a reply to message {1}."
+
+# ─── React ───────────────────────────────────────────────────
+react_1: "<b>Usage:</b>\n\n<code>/react [chat_id or @username] [message_id] [emoji]</code>"
+react_2: "✅ Reacted with {0} to message <b>{1}</b> in <b>{2}</b>."
+react_3: "❌ Failed to react in <b>{0}</b>.\n\nError: <code>{1}</code>"
+
+# ─── Buttons ─────────────────────────────────────────────────
+CLOSE_BUTTON: "↻ Close ↻"
+BACK_BUTTON: "↻ Back ↻"
+BACK_PAGE: "◁"
+
+# ─── Maintenance fallback ───────────────────────────────────
+maintenance_1: "🔧 {0} is under maintenance, try again after few moments.\nBot ID = {1}"
