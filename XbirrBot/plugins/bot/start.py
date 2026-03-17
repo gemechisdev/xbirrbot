@@ -226,7 +226,7 @@ async def onboarding_callback(client, callback_query):
         )
 
 
-@app.on_message(filters.private & filters.text)
+@app.on_message(filters.private & filters.text, group=1)
 async def onboarding_payout_input(client, message: Message):
     cleanup_onboarding_state()
     user_id = message.from_user.id
@@ -234,9 +234,6 @@ async def onboarding_payout_input(client, message: Message):
     selected_method = selected_state.get("method") if selected_state else None
 
     if not selected_method:
-        return
-
-    if message.text.startswith("/"):
         return
 
     value = message.text.strip()
