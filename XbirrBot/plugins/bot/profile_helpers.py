@@ -25,6 +25,7 @@ def format_profile_text(profile: dict) -> str:
     unlocked = len(badges)
     to_unlock = max(0, badges_total - unlocked)
     recent_transactions = profile.get("transactions", [])[:5]
+    # Keep fallback to legacy "balance" key for older profile documents.
     etb_balance = profile.get("etb_balance", profile.get("balance", 0))
 
     history = (

@@ -122,6 +122,7 @@ async def profile_edit_callback(client, callback_query: CallbackQuery):
         )
     await callback_query.edit_message_text(
         prompt,
+        parse_mode="html",
         reply_markup=_profile_cancel_keyboard(),
     )
 
