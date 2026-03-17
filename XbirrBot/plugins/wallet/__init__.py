@@ -1,1 +1,1 @@
-
+"""Wallet plugin package."""
