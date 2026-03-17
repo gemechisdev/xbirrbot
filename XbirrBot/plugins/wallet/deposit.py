@@ -1,3 +1,5 @@
+import logging
+
 from pyrogram import filters
 from pyrogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, Message
 
@@ -5,6 +7,8 @@ from XbirrBot import app
 from XbirrBot.plugins.wallet.helpers import get_method_label
 from XbirrBot.plugins.wallet.service import process_deposit
 from XbirrBot.plugins.wallet.state import WALLET_FLOW_STATE
+
+_log = logging.getLogger(__name__)
 
 
 def _deposit_method_keyboard() -> InlineKeyboardMarkup:
@@ -57,7 +61,15 @@ async def wallet_deposit_input(client, message: Message):
         return
 
     method = state.get("method", "telebirr")
-    result = await process_deposit(message.from_user.id, method, message.text.strip())
+    try:
+        result = await process_deposit(message.from_user.id, method, message.text.strip())
+    except Exception as exc:
+        _log.exception("Deposit processing error for user %s: %s", message.from_user.id, exc)
+        WALLET_FLOW_STATE.pop(message.from_user.id, None)
+        return await message.reply_text(
+            "❌ Deposit failed due to an internal error. Please try again later."
+        )
+
     if result.get("status") != "success":
         return await message.reply_text(
             f"❌ Deposit verification failed.\nReason: {result.get('reason')}"
