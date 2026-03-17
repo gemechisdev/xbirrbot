@@ -125,6 +125,10 @@ async def start_private(client, message: Message, _):
             from XbirrBot.plugins.games.rps import handle_rps_invite_start
 
             return await handle_rps_invite_start(client, message, param)
+        if param.startswith("ng_"):
+            from XbirrBot.plugins.games.number_guess import handle_ng_invite_start
+
+            return await handle_ng_invite_start(client, message, param)
 
     bot_username = (await client.get_me()).username
     user_id = message.from_user.id

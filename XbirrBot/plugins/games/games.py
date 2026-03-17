@@ -55,6 +55,6 @@ if app is not None:
             reply_markup=_games_keyboard(),
         )
 
-    @app.on_callback_query(filters.regex("^(numguess_main|games_coming_soon)$"))
+    @app.on_callback_query(filters.regex("^games_coming_soon$"))
     async def games_coming_soon_callback(client, callback_query: CallbackQuery):
         await callback_query.answer("🚧 Coming soon! Stay tuned.", show_alert=True)
