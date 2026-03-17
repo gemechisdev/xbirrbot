@@ -49,11 +49,11 @@ def test_wallet_main_callback_clears_wallet_flow_state():
     assert _has_dict_pop_call(func, "WALLET_FLOW_STATE")
 
 
-def test_wallet_deposit_input_runs_after_bot_text_handlers():
+def test_wallet_deposit_input_handler_group():
     group = _on_message_group_for_function(DEPOSIT_PY, "wallet_deposit_input")
     assert group == 2
 
 
-def test_wallet_withdraw_input_runs_after_deposit_handler():
+def test_wallet_withdraw_input_handler_group():
     group = _on_message_group_for_function(WITHDRAW_PY, "wallet_withdraw_amount_input")
     assert group == 3
