@@ -41,6 +41,7 @@ def build_main_keyboard(bot_username: str, is_new_user: bool = False):
         [
             InlineKeyboardButton("📚 Help", callback_data="help_menu"),
             InlineKeyboardButton("👤 Profile", callback_data="profile_main"),
+            InlineKeyboardButton("💰 Wallet", callback_data="wallet_main"),
         ],
     ]
 
