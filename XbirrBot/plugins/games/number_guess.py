@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import logging
 import random
 import secrets
@@ -581,9 +582,8 @@ if app is not None:
                 game["messages"][opponent_id] = sent_opp.id
             except Exception as exc:
                 _log.warning("Could not notify opponent %s: %s", opponent_id, exc)
+            game["timeout_task"] = asyncio.create_task(_ng_timeout_task(client, game_id))
             return
-
-        # Queued
         await callback_query.answer("Added to queue!")
         await callback_query.edit_message_text(
             f"⏳ Looking for an opponent…\n\nPosition in queue: {result['position']}",
@@ -659,7 +659,7 @@ if app is not None:
             ),
         )
 
-    @app.on_message(filters.private & filters.text & ~filters.regex(r"^/"), group=1)
+    @app.on_message(filters.private & filters.text & ~filters.regex(r"^/"), group=4)
     async def ng_guess_text_handler(client, message: Message):
         """Handle text messages from players who are in an active Number Guess game."""
         user_id = message.from_user.id
@@ -689,8 +689,11 @@ if app is not None:
             )
             return
 
-        # Both guessed — game resolved
+        # Both guessed — game resolved; cancel the timeout task
         game = result["game"]
+        timeout_task = game.pop("timeout_task", None)
+        if timeout_task is not None:
+            timeout_task.cancel()
         secret = game["secret"]
         guess_a = game["guess_a"]
         guess_b = game["guess_b"]
@@ -808,6 +811,41 @@ if app is not None:
         except Exception as exc:
             _log.warning("Could not notify opponent %s: %s", opponent_id, exc)
 
+    async def _ng_timeout_task(client, game_id: str) -> None:
+        """Wait NG_GUESS_TIMEOUT seconds, then forfeit any player who hasn't guessed."""
+        await asyncio.sleep(NG_GUESS_TIMEOUT)
+
+        game = NG_STATE.get("games", {}).get(game_id)
+        if game is None or game["status"] != "active":
+            return
+
+        a_guessed = game["guess_a"] is not None
+        b_guessed = game["guess_b"] is not None
+
+        if a_guessed and b_guessed:
+            return
+
+        async def _notify(user_id: int, msg: str) -> None:
+            try:
+                await client.send_message(user_id, msg)
+            except Exception as exc:
+                _log.warning("Timeout notify failed for %s: %s", user_id, exc)
+
+        if not a_guessed and not b_guessed:
+            await double_forfeit_ng_game(game_id, notify_user_fn=_notify)
+        elif not a_guessed:
+            await forfeit_ng_game(
+                game_id,
+                timed_out_user_id=game["player_a"]["user_id"],
+                notify_user_fn=_notify,
+            )
+        else:
+            await forfeit_ng_game(
+                game_id,
+                timed_out_user_id=game["player_b"]["user_id"],
+                notify_user_fn=_notify,
+            )
+
     async def handle_ng_invite_start(client, message: Message, token: str):
         """Handle a deep-link /start with an ng_ invite token."""
         user = message.from_user
@@ -852,3 +890,5 @@ if app is not None:
             game["messages"][inviter_id] = sent_inviter.id
         except Exception as exc:
             _log.warning("Could not notify inviter %s: %s", inviter_id, exc)
+
+        game["timeout_task"] = asyncio.create_task(_ng_timeout_task(client, game_id))

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import ast
 import asyncio
 import sys
 import time
@@ -780,3 +781,123 @@ def test_double_forfeit_sends_notifications():
     notified_ids = [uid for uid, _ in notifications]
     assert 1 in notified_ids
     assert 2 in notified_ids
+
+
+# ---------------------------------------------------------------------------
+# Timeout task structural tests
+# ---------------------------------------------------------------------------
+
+
+def test_timeout_task_on_double_forfeit():
+    """Simulate timeout when neither player guessed — both should be refunded."""
+    ng = _load_ng_module()
+    state = _fresh_state()
+    _make_active_game(state)  # guess_a=None, guess_b=None
+
+    credits = {}
+
+    async def adjust(user_id, etb_delta=0, **kw):
+        credits[user_id] = credits.get(user_id, 0) + etb_delta
+
+    result = asyncio.run(
+        ng.double_forfeit_ng_game("ng_test01", state=state, adjust_balance_fn=adjust)
+    )
+    assert result["status"] == "refunded"
+    assert credits.get(1) == ng.NG_ENTRY_FEE
+    assert credits.get(2) == ng.NG_ENTRY_FEE
+
+
+def test_timeout_task_on_single_forfeit_player_a():
+    """Simulate timeout when only player B guessed — player A forfeits."""
+    ng = _load_ng_module()
+    state = _fresh_state()
+    game = _make_active_game(state)
+    game["guess_b"] = 42  # player B already guessed; player A timed out
+
+    credits = {}
+
+    async def adjust(user_id, etb_delta=0, **kw):
+        credits[user_id] = credits.get(user_id, 0) + etb_delta
+
+    result = asyncio.run(
+        ng.forfeit_ng_game(
+            "ng_test01",
+            timed_out_user_id=1,  # player A timed out
+            state=state,
+            adjust_balance_fn=adjust,
+        )
+    )
+    assert result == {"status": "paid", "outcome": "forfeit"}
+    assert credits.get(2) == ng.NG_WIN_PRIZE_RANDOM  # player B wins
+    assert credits.get(1) == ng.NG_LOSS_CASHBACK
+
+
+def test_timeout_task_on_single_forfeit_player_b():
+    """Simulate timeout when only player A guessed — player B forfeits."""
+    ng = _load_ng_module()
+    state = _fresh_state()
+    game = _make_active_game(state)
+    game["guess_a"] = 50  # player A already guessed; player B timed out
+
+    credits = {}
+
+    async def adjust(user_id, etb_delta=0, **kw):
+        credits[user_id] = credits.get(user_id, 0) + etb_delta
+
+    result = asyncio.run(
+        ng.forfeit_ng_game(
+            "ng_test01",
+            timed_out_user_id=2,  # player B timed out
+            state=state,
+            adjust_balance_fn=adjust,
+        )
+    )
+    assert result == {"status": "paid", "outcome": "forfeit"}
+    assert credits.get(1) == ng.NG_WIN_PRIZE_RANDOM  # player A wins
+    assert credits.get(2) == ng.NG_LOSS_CASHBACK
+
+
+def test_timeout_task_create_task_in_ng_random_callback():
+    """Verify asyncio.create_task is called in ng_random_callback when a match is made."""
+    module = ast.parse(NG_PATH.read_text())
+    found = False
+    for node in ast.walk(module):
+        if not isinstance(node, ast.AsyncFunctionDef) or node.name != "ng_random_callback":
+            continue
+        for child in ast.walk(node):
+            if isinstance(child, ast.Call):
+                func = child.func
+                if (
+                    isinstance(func, ast.Attribute)
+                    and func.attr == "create_task"
+                ) or (
+                    isinstance(func, ast.Name)
+                    and func.id == "create_task"
+                ):
+                    found = True
+                    break
+        break
+    assert found, "asyncio.create_task must be called in ng_random_callback to start the timeout task"
+
+
+def test_timeout_task_create_task_in_handle_ng_invite_start():
+    """Verify asyncio.create_task is called in handle_ng_invite_start."""
+    module = ast.parse(NG_PATH.read_text())
+    found = False
+    for node in ast.walk(module):
+        if not isinstance(node, ast.AsyncFunctionDef) or node.name != "handle_ng_invite_start":
+            continue
+        for child in ast.walk(node):
+            if isinstance(child, ast.Call):
+                func = child.func
+                if (
+                    isinstance(func, ast.Attribute)
+                    and func.attr == "create_task"
+                ) or (
+                    isinstance(func, ast.Name)
+                    and func.id == "create_task"
+                ):
+                    found = True
+                    break
+        break
+    assert found, "asyncio.create_task must be called in handle_ng_invite_start to start the timeout task"
