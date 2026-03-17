@@ -167,9 +167,7 @@ async def _send_startup_message_via_bot_api(chat_id: int, text: str) -> bool:
         return False
 
     url = f"https://api.telegram.org/bot{BOT_TOKEN}/sendMessage"
-    payload = urlencode(
-        {"chat_id": str(chat_id), "text": text, "parse_mode": "HTML"}
-    ).encode()
+    payload = urlencode({"chat_id": str(chat_id), "text": text}).encode()
 
     def _post():
         with urlopen(url, data=payload, timeout=10) as response:
@@ -250,7 +248,7 @@ async def init():
 
     # Send startup notification to the log channel
     if LOGGER_ID:
-        startup_text = f"<b>{app.mention}</b> started successfully!"
+        startup_text = f"{app.name} started successfully!"
         try:
             await app.send_message(LOGGER_ID, startup_text)
         except Exception as e:

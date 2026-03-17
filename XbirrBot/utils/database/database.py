@@ -157,6 +157,7 @@ def _default_profile(user_id: int) -> dict:
         "last_name": "",
         "telebirr": "",
         "cbe": "",
+        "etb_balance": 0,
         "xcoin_balance": 0,
         "games_played": 0,
         "wins": 0,

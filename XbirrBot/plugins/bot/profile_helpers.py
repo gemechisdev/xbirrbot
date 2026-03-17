@@ -25,6 +25,8 @@ def format_profile_text(profile: dict) -> str:
     unlocked = len(badges)
     to_unlock = max(0, badges_total - unlocked)
     recent_transactions = profile.get("transactions", [])[:5]
+    # Keep fallback to legacy "balance" key for older profile documents.
+    etb_balance = profile.get("etb_balance", profile.get("balance", 0))
 
     history = (
         "\n".join(
@@ -51,6 +53,7 @@ def format_profile_text(profile: dict) -> str:
         "📊 <b>Stats</b>\n"
         f"Games played: {profile.get('games_played', 0)}\n"
         f"Wins / Losses / Draws: {profile.get('wins', 0)} / {profile.get('losses', 0)} / {profile.get('draws', 0)}\n"
+        f"Current ETB balance: {etb_balance} ETB\n"
         f"Total ETB won: {profile.get('total_etb_won', 0)} ETB\n"
         f"Total ETB spent: {profile.get('total_etb_spent', 0)} ETB\n"
         f"Lottery tickets: {profile.get('lottery_tickets_bought', 0)} bought | {profile.get('lottery_wins', 0)} won\n"
@@ -103,6 +106,6 @@ def validate_payment_value(method: str, value: str) -> bool:
 def apply_profile_updates(profile: dict, **updates) -> dict:
     updated = dict(profile)
     for key, value in updates.items():
-        if key in {"telebirr", "cbe", "xcoin_balance", "badges", "transactions"}:
+        if key in {"telebirr", "cbe", "etb_balance", "xcoin_balance", "badges", "transactions"}:
             updated[key] = value
     return updated
