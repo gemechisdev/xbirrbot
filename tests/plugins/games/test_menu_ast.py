@@ -25,11 +25,18 @@ def test_start_main_keyboard_includes_games_and_lottery_buttons():
     assert "lottery_main" in labels
 
 
-def test_games_menu_exposes_lottery_navigation():
+def test_games_menu_has_correct_buttons():
     labels = _string_constants(GAMES_PATH)
-    assert "🎟 Open Lottery" in labels
-    assert "lottery_main" in labels
+    assert "🔴 XO (Tic-Tac-Toe) – 5 ETB" in labels
+    assert "xo_main" in labels
+    assert "✂️ Rock-Paper-Scissors – 5 ETB" in labels
+    assert "rps_main" in labels
+    assert "🔢 Number Guess (1–100) – 5 ETB" in labels
+    assert "numguess_main" in labels
+    assert "🚧 More games soon..." in labels
+    assert "games_coming_soon" in labels
     assert "🔙 Main menu" in labels
+    assert "start_back" in labels
 
 
 def test_games_and_lottery_commands_registered():
