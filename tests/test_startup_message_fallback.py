@@ -92,4 +92,5 @@ def test_is_peer_id_invalid_error_detects_telegram_variants(monkeypatch):
 
     assert module._is_peer_id_invalid_error(Exception("Peer id invalid: -1001"))
     assert module._is_peer_id_invalid_error(Exception("PEER_ID_INVALID"))
+    assert module._is_peer_id_invalid_error(Exception("rpcerror: [400] pEeR_iD_iNvAlId"))
     assert not module._is_peer_id_invalid_error(Exception("Flood wait 10"))

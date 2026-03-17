@@ -176,8 +176,11 @@ async def _send_startup_message_via_bot_api(chat_id: int, text: str) -> bool:
             return json.loads(response.read().decode("utf-8"))
 
     result = await asyncio.to_thread(_post)
+    if not result.get("ok"):
+        description = result.get("description", "Unknown Telegram Bot API error")
+        raise RuntimeError(description)
 
-    return bool(result.get("ok"))
+    return True
 
 
 # ---------------------------------------------------------------------------
