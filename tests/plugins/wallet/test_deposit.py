@@ -1,4 +1,5 @@
 import asyncio
+import pytest
 import sys
 from importlib.util import module_from_spec, spec_from_file_location
 from pathlib import Path
@@ -87,3 +88,26 @@ def test_process_deposit_failure_from_verifier():
     )
 
     assert result == {"status": "failed", "reason": "Invalid TxID"}
+
+
+def test_process_deposit_propagates_db_exception():
+    """When the DB balance-update raises, the exception must propagate so the
+    handler layer can catch it and reply to the user (instead of silent failure)."""
+    service = _load_service_module()
+
+    def verify_ok(txid):
+        return {"status": "success", "amount": 75}
+
+    async def adjust_fail(user_id, etb_delta=0, xcoin_delta=0):
+        raise RuntimeError("DB unavailable")
+
+    with pytest.raises(RuntimeError, match="DB unavailable"):
+        asyncio.run(
+            service.process_deposit(
+                user_id=202,
+                method="telebirr",
+                txid="TELE75TEST",
+                verify_fn=verify_ok,
+                adjust_balance_fn=adjust_fail,
+            )
+        )

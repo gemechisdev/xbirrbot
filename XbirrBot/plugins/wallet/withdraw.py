@@ -1,3 +1,5 @@
+import logging
+
 from pyrogram import filters
 from pyrogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, Message
 
@@ -6,6 +8,8 @@ from XbirrBot.plugins.wallet.helpers import validate_withdraw_amount
 from XbirrBot.plugins.wallet.service import request_withdrawal
 from XbirrBot.plugins.wallet.state import WALLET_FLOW_STATE
 from XbirrBot.utils.database import get_user_profile
+
+_log = logging.getLogger(__name__)
 
 
 def _withdraw_confirm_keyboard(profile: dict) -> InlineKeyboardMarkup:
@@ -72,7 +76,15 @@ async def wallet_withdraw_amount_input(client, message: Message):
     if not valid:
         return await message.reply_text(error)
 
-    profile = await get_user_profile(message.from_user.id)
+    try:
+        profile = await get_user_profile(message.from_user.id)
+    except Exception as exc:
+        _log.exception("Profile load error for user %s: %s", message.from_user.id, exc)
+        WALLET_FLOW_STATE.pop(message.from_user.id, None)
+        return await message.reply_text(
+            "❌ Could not load your profile. Please try again later."
+        )
+
     WALLET_FLOW_STATE[message.from_user.id] = {
         "flow": "withdraw_confirm",
         "amount": amount,
@@ -99,7 +111,17 @@ async def wallet_withdraw_confirm_callback(client, callback_query: CallbackQuery
         return
 
     amount = float(state.get("amount", 0))
-    result = await request_withdrawal(callback_query.from_user.id, amount, method)
+    try:
+        result = await request_withdrawal(callback_query.from_user.id, amount, method)
+    except Exception as exc:
+        _log.exception("Withdrawal processing error for user %s: %s", callback_query.from_user.id, exc)
+        WALLET_FLOW_STATE.pop(callback_query.from_user.id, None)
+        await callback_query.answer("Internal error. Please try again.", show_alert=True)
+        await callback_query.message.reply_text(
+            "❌ Withdrawal failed due to an internal error. Please try again later."
+        )
+        return
+
     if result.get("status") != "success":
         await callback_query.answer(result.get("reason", "Withdrawal failed"), show_alert=True)
         return
