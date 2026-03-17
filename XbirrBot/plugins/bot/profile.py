@@ -19,18 +19,34 @@ from XbirrBot.utils.database import (
 PROFILE_EDIT_STATE = {}
 
 
-def _profile_keyboard() -> InlineKeyboardMarkup:
-    return InlineKeyboardMarkup(
+def _profile_keyboard(profile: dict) -> InlineKeyboardMarkup:
+    rows = [
         [
-            [InlineKeyboardButton("💳 Edit Telebirr", callback_data="profile_edit_telebirr")],
-            [InlineKeyboardButton("🗑 Remove Telebirr", callback_data="profile_remove_telebirr")],
-            [InlineKeyboardButton("🏦 Edit CBE account", callback_data="profile_edit_cbe")],
-            [InlineKeyboardButton("🗑 Remove CBE account", callback_data="profile_remove_cbe")],
-            [InlineKeyboardButton("📊 Full history", callback_data="profile_history")],
-            [InlineKeyboardButton("🏅 My badges", callback_data="profile_badges")],
-            [InlineKeyboardButton("🔙 Main menu", callback_data="start_back")],
+            InlineKeyboardButton("💳 Edit Telebirr", callback_data="profile_edit_telebirr"),
+            InlineKeyboardButton("🏦 Edit CBE account", callback_data="profile_edit_cbe"),
+        ]
+    ]
+
+    remove_row = []
+    if (profile.get("telebirr") or "").strip():
+        remove_row.append(
+            InlineKeyboardButton("🗑 Remove Telebirr", callback_data="profile_remove_telebirr")
+        )
+    if (profile.get("cbe") or "").strip():
+        remove_row.append(
+            InlineKeyboardButton("🗑 Remove CBE account", callback_data="profile_remove_cbe")
+        )
+    if remove_row:
+        rows.append(remove_row)
+
+    rows.append(
+        [
+            InlineKeyboardButton("📊 Full history", callback_data="profile_history"),
+            InlineKeyboardButton("🏅 My badges", callback_data="profile_badges"),
         ]
     )
+    rows.append([InlineKeyboardButton("🔙 Main menu", callback_data="start_back")])
+    return InlineKeyboardMarkup(rows)
 
 
 def _profile_cancel_keyboard() -> InlineKeyboardMarkup:
@@ -53,7 +69,7 @@ async def profile_private(client, message: Message):
     profile = await _load_profile(message.from_user.id, message.from_user)
     await message.reply_text(
         format_profile_text(profile),
-        reply_markup=_profile_keyboard(),
+        reply_markup=_profile_keyboard(profile),
     )
 
 
@@ -65,7 +81,7 @@ async def profile_main_callback(client, callback_query: CallbackQuery):
     )
     await callback_query.edit_message_text(
         format_profile_text(profile),
-        reply_markup=_profile_keyboard(),
+        reply_markup=_profile_keyboard(profile),
     )
 
 
@@ -122,7 +138,7 @@ async def profile_edit_callback(client, callback_query: CallbackQuery):
         )
     await callback_query.edit_message_text(
         prompt,
-        parse_mode="html",
+        parse_mode="HTML",
         reply_markup=_profile_cancel_keyboard(),
     )
 
@@ -140,7 +156,7 @@ async def profile_remove_callback(client, callback_query: CallbackQuery):
     profile = await _load_profile(callback_query.from_user.id, callback_query.from_user)
     await callback_query.edit_message_text(
         format_profile_text(profile),
-        reply_markup=_profile_keyboard(),
+        reply_markup=_profile_keyboard(profile),
     )
 
 
