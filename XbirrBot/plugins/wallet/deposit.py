@@ -50,7 +50,7 @@ async def wallet_deposit_method_callback(client, callback_query: CallbackQuery):
     )
 
 
-@app.on_message(filters.private & filters.text, group=1)
+@app.on_message(filters.private & filters.text, group=2)
 async def wallet_deposit_input(client, message: Message):
     state = WALLET_FLOW_STATE.get(message.from_user.id)
     if not state or state.get("flow") != "deposit_txid":
