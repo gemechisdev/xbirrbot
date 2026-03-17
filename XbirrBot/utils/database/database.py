@@ -6,6 +6,7 @@ from XbirrBot.core.mongo import mongodb
 blacklist_chatdb = mongodb.blacklistChat
 blockeddb = mongodb.blockedusers
 chatsdb = mongodb.chats
+deposited_txidsdb = mongodb.deposited_txids
 gbansdb = mongodb.gban
 langdb = mongodb.language
 onoffdb = mongodb.onoffper
@@ -240,6 +241,27 @@ async def add_user_transaction(
         upsert=True,
     )
     return entry
+
+
+# ── Deposit TxID deduplication ────────────────────────────────────────
+
+async def is_txid_used(txid: str) -> bool:
+    doc = await deposited_txidsdb.find_one({"txid": txid.strip().upper()})
+    return doc is not None
+
+
+async def mark_txid_used(txid: str, user_id: int):
+    await deposited_txidsdb.update_one(
+        {"txid": txid.strip().upper()},
+        {
+            "$setOnInsert": {
+                "txid": txid.strip().upper(),
+                "user_id": user_id,
+                "created_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            }
+        },
+        upsert=True,
+    )
 
 
 async def adjust_user_balances(

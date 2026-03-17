@@ -22,12 +22,17 @@ def _load_service_module():
     async def _noop(*args, **kwargs):
         return {}
 
+    async def _is_txid_used_stub(txid):
+        return False
+
     fake_db = ModuleType("XbirrBot.utils.database")
     fake_db.add_user_transaction = _noop
     fake_db.add_withdraw_request = _noop
     fake_db.adjust_user_balances = _noop
     fake_db.approve_withdraw_request = _noop
     fake_db.get_user_profile = _noop
+    fake_db.is_txid_used = _is_txid_used_stub
+    fake_db.mark_txid_used = _noop
 
     fake_verifier = ModuleType("XbirrBot.utils.external.verifier")
     fake_verifier.verify_transaction = lambda txid: {"status": "failed", "reason": "stub"}
@@ -56,6 +61,12 @@ def test_process_deposit_success_updates_balance_and_transaction():
     async def add_tx(user_id, action, amount, currency, status):
         state["transactions"].append((action, amount, currency, status))
 
+    async def not_used(txid):
+        return False
+
+    async def mark_used(txid, user_id):
+        pass
+
     result = asyncio.run(
         service.process_deposit(
             user_id=101,
@@ -64,6 +75,8 @@ def test_process_deposit_success_updates_balance_and_transaction():
             verify_fn=verify_ok,
             adjust_balance_fn=adjust,
             add_transaction_fn=add_tx,
+            is_txid_used_fn=not_used,
+            mark_txid_used_fn=mark_used,
         )
     )
 
@@ -78,12 +91,16 @@ def test_process_deposit_failure_from_verifier():
     def verify_fail(txid):
         return {"status": "failed", "reason": "Invalid TxID"}
 
+    async def not_used(txid):
+        return False
+
     result = asyncio.run(
         service.process_deposit(
             user_id=101,
             method="cbe",
             txid="BAD",
             verify_fn=verify_fail,
+            is_txid_used_fn=not_used,
         )
     )
 
@@ -101,6 +118,12 @@ def test_process_deposit_propagates_db_exception():
     async def adjust_fail(user_id, etb_delta=0, xcoin_delta=0):
         raise RuntimeError("DB unavailable")
 
+    async def not_used(txid):
+        return False
+
+    async def mark_used(txid, user_id):
+        pass
+
     with pytest.raises(RuntimeError, match="DB unavailable"):
         asyncio.run(
             service.process_deposit(
@@ -109,5 +132,67 @@ def test_process_deposit_propagates_db_exception():
                 txid="TELE75TEST",
                 verify_fn=verify_ok,
                 adjust_balance_fn=adjust_fail,
+                is_txid_used_fn=not_used,
+                mark_txid_used_fn=mark_used,
             )
         )
+
+
+def test_process_deposit_rejects_duplicate_txid():
+    """The same TxID must never be verified twice."""
+    service = _load_service_module()
+
+    def verify_ok(txid):
+        return {"status": "success", "amount": 100}
+
+    async def already_used(txid):
+        return True
+
+    result = asyncio.run(
+        service.process_deposit(
+            user_id=303,
+            method="telebirr",
+            txid="TELE999USED",
+            verify_fn=verify_ok,
+            is_txid_used_fn=already_used,
+        )
+    )
+
+    assert result["status"] == "failed"
+    assert "already been used" in result["reason"]
+
+
+def test_process_deposit_marks_txid_used_on_success():
+    """After a successful deposit, the TxID must be recorded as used."""
+    service = _load_service_module()
+    marked = []
+
+    def verify_ok(txid):
+        return {"status": "success", "amount": 20}
+
+    async def adjust(user_id, etb_delta=0, xcoin_delta=0):
+        return {"etb_balance": etb_delta}
+
+    async def add_tx(*args, **kwargs):
+        pass
+
+    async def not_used(txid):
+        return False
+
+    async def mark_used(txid, user_id):
+        marked.append(txid)
+
+    asyncio.run(
+        service.process_deposit(
+            user_id=404,
+            method="cbe",
+            txid="CBE20ABC",
+            verify_fn=verify_ok,
+            adjust_balance_fn=adjust,
+            add_transaction_fn=add_tx,
+            is_txid_used_fn=not_used,
+            mark_txid_used_fn=mark_used,
+        )
+    )
+
+    assert marked == ["CBE20ABC"]
