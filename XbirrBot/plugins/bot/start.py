@@ -111,10 +111,16 @@ def build_payout_method_keyboard():
 @app.on_message(filters.command("start") & filters.private)
 @LanguageStart
 async def start_private(client, message: Message, _):
-    if len(message.command) > 1 and message.command[1] == "help":
-        from XbirrBot.plugins.bot.help import help_private
+    if len(message.command) > 1:
+        param = message.command[1]
+        if param == "help":
+            from XbirrBot.plugins.bot.help import help_private
 
-        return await help_private(client, message)
+            return await help_private(client, message)
+        if param.startswith("xo_"):
+            from XbirrBot.plugins.games.xo import handle_xo_invite_start
+
+            return await handle_xo_invite_start(client, message, param)
 
     bot_username = (await client.get_me()).username
     user_id = message.from_user.id

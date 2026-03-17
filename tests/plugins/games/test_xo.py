@@ -69,7 +69,7 @@ def test_check_win_no_winner():
 def test_board_text_empty():
     xo = _load_xo_module()
     text = xo._board_text([None] * 9)
-    assert text.count("·") == 9
+    assert text.count("⚫️") == 9
     lines = text.split("\n")
     assert len(lines) == 3
 
@@ -80,7 +80,7 @@ def test_board_text_mixed():
     text = xo._board_text(board)
     assert "❌" in text
     assert "⭕" in text
-    assert "·" in text
+    assert "⚫️" in text
 
 
 # ---------------------------------------------------------------------------
@@ -389,6 +389,33 @@ def test_accept_invite_cancelled():
     )
     assert result["status"] == "failed"
     assert "no longer active" in result["reason"]
+
+
+def test_accept_own_invite_rejected():
+    xo = _load_xo_module()
+    state = _fresh_state()
+    state["invites"]["xo_self"] = {
+        "token": "xo_self",
+        "inviter_id": 10,
+        "inviter_name": "Alice",
+        "timestamp": time.time(),
+        "status": "pending",
+    }
+
+    async def get_profile(user_id):
+        return {"etb_balance": 20.0}
+
+    result = asyncio.run(
+        xo.accept_xo_invite(
+            token="xo_self",
+            friend_id=10,
+            friend_name="Alice",
+            state=state,
+            get_profile_fn=get_profile,
+        )
+    )
+    assert result["status"] == "failed"
+    assert "own invite" in result["reason"]
 
 
 def test_cancel_invite_refunds_inviter():

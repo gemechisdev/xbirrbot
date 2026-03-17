@@ -70,7 +70,7 @@ def _check_win(board: list, mark: str) -> bool:
 
 
 def _board_text(board: list) -> str:
-    symbols = {None: "·", "X": "❌", "O": "⭕"}
+    symbols = {None: "⚫️", "X": "❌", "O": "⭕"}
     rows = []
     for row in range(3):
         cells = [symbols[board[row * 3 + col]] for col in range(3)]
@@ -80,7 +80,7 @@ def _board_text(board: list) -> str:
 
 def _board_keyboard(game_id: str, board: list):
     try:
-        symbols = {None: "·", "X": "❌", "O": "⭕"}
+        symbols = {None: "⚫️", "X": "❌", "O": "⭕"}
         buttons = []
         for row in range(3):
             row_buttons = []
@@ -214,6 +214,9 @@ async def accept_xo_invite(
 
     if invite is None or invite["status"] in ("cancelled", "accepted"):
         return {"status": "failed", "reason": "This game invite is no longer active."}
+
+    if invite["inviter_id"] == friend_id:
+        return {"status": "failed", "reason": "You cannot accept your own invite."}
 
     now = time.time()
     if invite["timestamp"] + XO_INVITE_TIMEOUT < now:
@@ -485,11 +488,20 @@ if app is not None:
                 f"⏱ {turn_name}'s turn (❌)"
             )
             await callback_query.answer("Match found!")
-            for pid in (game["player_x"]["user_id"], game["player_o"]["user_id"]):
-                try:
-                    await client.send_message(pid, msg, reply_markup=keyboard)
-                except Exception as exc:
-                    _log.warning("Could not send game start to %s: %s", pid, exc)
+            # Edit the current player's callback message and track its ID
+            game.setdefault("messages", {})[user.id] = callback_query.message.id
+            await callback_query.edit_message_text(msg, reply_markup=keyboard)
+            # Send initial board to opponent and track their message ID
+            opponent_id = (
+                game["player_o"]["user_id"]
+                if user.id == game["player_x"]["user_id"]
+                else game["player_x"]["user_id"]
+            )
+            try:
+                sent = await client.send_message(opponent_id, msg, reply_markup=keyboard)
+                game["messages"][opponent_id] = sent.id
+            except Exception as exc:
+                _log.warning("Could not send game start to %s: %s", opponent_id, exc)
         else:
             await callback_query.answer("Joined queue!")
             await callback_query.edit_message_text(
@@ -595,23 +607,28 @@ if app is not None:
         if outcome == "ongoing":
             turn_player = game["player_x"] if game["current_turn"] == "X" else game["player_o"]
             keyboard = _board_keyboard(game_id, board)
+            msg = f"❌⭕ <b>XO Game</b>\n\n{board_txt}\n\n⏱ {turn_player['name']}'s turn"
+            # Track current player's message ID and update their board
+            game.setdefault("messages", {})[user_id] = callback_query.message.id
             await callback_query.answer()
-            await callback_query.edit_message_text(
-                f"❌⭕ <b>XO Game</b>\n\n{board_txt}\n\n⏱ {turn_player['name']}'s turn",
-                reply_markup=keyboard,
-            )
-            # Notify opponent
+            await callback_query.edit_message_text(msg, reply_markup=keyboard)
+            # Update opponent's board — edit their stored message or send a new one
             opponent_id = (
                 game["player_o"]["user_id"]
                 if user_id == game["player_x"]["user_id"]
                 else game["player_x"]["user_id"]
             )
+            opp_msg_id = game.get("messages", {}).get(opponent_id)
             try:
-                await client.send_message(
-                    opponent_id,
-                    f"❌⭕ <b>XO Game</b>\n\n{board_txt}\n\n⏱ {turn_player['name']}'s turn",
-                    reply_markup=keyboard,
-                )
+                if opp_msg_id:
+                    await client.edit_message_text(
+                        opponent_id, opp_msg_id, msg, reply_markup=keyboard
+                    )
+                else:
+                    sent = await client.send_message(
+                        opponent_id, msg, reply_markup=keyboard
+                    )
+                    game["messages"][opponent_id] = sent.id
             except Exception as exc:
                 _log.warning("Could not notify opponent %s: %s", opponent_id, exc)
 
@@ -633,32 +650,29 @@ if app is not None:
                 else f"{XO_WIN_PRIZE_FRIEND:.0f} ETB"
             )
 
+            win_msg = f"❌⭕ <b>Game Over</b>\n\n{board_txt}\n\n🏆 You won! +{prize_label}"
+            loss_msg = (
+                f"❌⭕ <b>Game Over</b>\n\n{board_txt}\n\n"
+                f"😔 {winner_name} won. You get {XO_LOSS_CASHBACK:.2f} ETB cashback."
+            )
+
             if user_id == winner_id:
                 await callback_query.answer("🏆 You won!")
-                await callback_query.edit_message_text(
-                    f"❌⭕ <b>Game Over</b>\n\n{board_txt}\n\n🏆 You won! +{prize_label}"
-                )
-                try:
-                    await client.send_message(
-                        loser_id,
-                        f"❌⭕ <b>Game Over</b>\n\n{board_txt}\n\n"
-                        f"😔 {winner_name} won. You get {XO_LOSS_CASHBACK:.2f} ETB cashback.",
-                    )
-                except Exception as exc:
-                    _log.warning("Could not notify loser %s: %s", loser_id, exc)
+                await callback_query.edit_message_text(win_msg)
+                opponent_id, opponent_msg = loser_id, loss_msg
             else:
                 await callback_query.answer("😔 You lost.")
-                await callback_query.edit_message_text(
-                    f"❌⭕ <b>Game Over</b>\n\n{board_txt}\n\n"
-                    f"😔 {winner_name} won. You get {XO_LOSS_CASHBACK:.2f} ETB cashback."
-                )
-                try:
-                    await client.send_message(
-                        winner_id,
-                        f"❌⭕ <b>Game Over</b>\n\n{board_txt}\n\n🏆 You won! +{prize_label}",
-                    )
-                except Exception as exc:
-                    _log.warning("Could not notify winner %s: %s", winner_id, exc)
+                await callback_query.edit_message_text(loss_msg)
+                opponent_id, opponent_msg = winner_id, win_msg
+
+            opponent_msg_id = game.get("messages", {}).get(opponent_id)
+            try:
+                if opponent_msg_id:
+                    await client.edit_message_text(opponent_id, opponent_msg_id, opponent_msg)
+                else:
+                    await client.send_message(opponent_id, opponent_msg)
+            except Exception as exc:
+                _log.warning("Could not notify player %s: %s", opponent_id, exc)
 
         elif outcome == "draw":
             await payout_xo_result(game_id)
@@ -676,7 +690,53 @@ if app is not None:
                 if user_id == game["player_x"]["user_id"]
                 else game["player_x"]["user_id"]
             )
+            opp_msg_id = game.get("messages", {}).get(opponent_id)
             try:
-                await client.send_message(opponent_id, draw_msg)
+                if opp_msg_id:
+                    await client.edit_message_text(opponent_id, opp_msg_id, draw_msg)
+                else:
+                    await client.send_message(opponent_id, draw_msg)
             except Exception as exc:
                 _log.warning("Could not notify opponent %s: %s", opponent_id, exc)
+
+    async def handle_xo_invite_start(client, message, token: str):
+        """Handle a deep-link /start with an xo_ invite token."""
+        user = message.from_user
+        result = await accept_xo_invite(token, user.id, user.first_name)
+
+        if result["status"] == "failed":
+            return await message.reply_text(
+                f"❌ {result['reason']}",
+                reply_markup=InlineKeyboardMarkup(
+                    [[InlineKeyboardButton("🎮 XO menu", callback_data="xo_main")]]
+                ),
+            )
+
+        game = result["game"]
+        board_txt = _board_text(game["board"])
+        keyboard = _board_keyboard(game["game_id"], game["board"])
+        turn_name = game["player_x"]["name"]
+        msg = (
+            f"❌⭕ <b>Game started!</b>\n\n{board_txt}\n\n"
+            f"⏱ {turn_name}'s turn (❌)"
+        )
+        game.setdefault("messages", {})
+
+        # Send the board to the accepting friend and track their message ID
+        try:
+            sent_friend = await message.reply_text(msg, reply_markup=keyboard)
+            game["messages"][user.id] = sent_friend.id
+        except Exception as exc:
+            _log.warning("Could not send game start to %s: %s", user.id, exc)
+
+        # Notify the inviter and track their message ID
+        inviter_id = (
+            game["player_x"]["user_id"]
+            if game["player_x"]["user_id"] != user.id
+            else game["player_o"]["user_id"]
+        )
+        try:
+            sent_inviter = await client.send_message(inviter_id, msg, reply_markup=keyboard)
+            game["messages"][inviter_id] = sent_inviter.id
+        except Exception as exc:
+            _log.warning("Could not notify inviter %s: %s", inviter_id, exc)
