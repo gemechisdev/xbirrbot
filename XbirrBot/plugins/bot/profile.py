@@ -77,6 +77,7 @@ async def profile_private(client, message: Message):
 @app.on_callback_query(filters.regex("^profile_main$"))
 async def profile_main_callback(client, callback_query: CallbackQuery):
     await callback_query.answer()
+    PROFILE_EDIT_STATE.pop(callback_query.from_user.id, None)
     profile = await _load_profile(
         callback_query.from_user.id, callback_query.from_user
     )
@@ -163,8 +164,13 @@ async def profile_remove_callback(client, callback_query: CallbackQuery):
 
 @app.on_message(filters.private & filters.text, group=1)
 async def profile_edit_input(client, message: Message):
-    method = PROFILE_EDIT_STATE.get(message.from_user.id)
+    user_id = message.from_user.id
+    method = PROFILE_EDIT_STATE.get(user_id)
     if not method:
+        return
+
+    if message.text and message.text.startswith("/"):
+        PROFILE_EDIT_STATE.pop(user_id, None)
         return
 
     value = message.text.strip().replace(" ", "")

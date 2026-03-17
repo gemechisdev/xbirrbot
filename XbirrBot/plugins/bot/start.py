@@ -236,6 +236,10 @@ async def onboarding_payout_input(client, message: Message):
     if not selected_method:
         return
 
+    if message.text and message.text.startswith("/"):
+        ONBOARDING_PAYOUT_STATE.pop(user_id, None)
+        return
+
     value = message.text.strip()
 
     if selected_method == "telebirr":
@@ -265,6 +269,7 @@ async def onboarding_payout_input(client, message: Message):
 
 @app.on_callback_query(filters.regex("start_back"))
 async def start_back_callback(client, callback_query):
+    ONBOARDING_PAYOUT_STATE.pop(callback_query.from_user.id, None)
     bot_username = (await client.get_me()).username
     keyboard = build_main_keyboard(bot_username)
 
