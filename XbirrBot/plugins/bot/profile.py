@@ -1,0 +1,139 @@
+from pyrogram import filters
+from pyrogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, Message
+
+from XbirrBot import app
+from XbirrBot.plugins.bot.profile_helpers import (
+    format_badges_text,
+    format_history_text,
+    format_profile_text,
+    validate_payment_value,
+)
+from XbirrBot.utils.database import (
+    get_user_profile,
+    get_user_transactions,
+    update_user_identity,
+    update_user_payment_method,
+)
+
+
+PROFILE_EDIT_STATE = {}
+
+
+def _profile_keyboard() -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(
+        [
+            [InlineKeyboardButton("💳 Edit Telebirr", callback_data="profile_edit_telebirr")],
+            [InlineKeyboardButton("🏦 Edit CBE account", callback_data="profile_edit_cbe")],
+            [InlineKeyboardButton("📊 Full history", callback_data="profile_history")],
+            [InlineKeyboardButton("🏅 My badges", callback_data="profile_badges")],
+            [InlineKeyboardButton("🔙 Main menu", callback_data="start_back")],
+        ]
+    )
+
+
+def _profile_cancel_keyboard() -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(
+        [[InlineKeyboardButton("❌ Cancel", callback_data="profile_main")]]
+    )
+
+
+async def _load_profile(user_id: int, message_user) -> dict:
+    await update_user_identity(
+        user_id,
+        getattr(message_user, "first_name", "") or "",
+        getattr(message_user, "last_name", "") or "",
+    )
+    return await get_user_profile(user_id)
+
+
+@app.on_message(filters.command("profile") & filters.private)
+async def profile_private(client, message: Message):
+    profile = await _load_profile(message.from_user.id, message.from_user)
+    await message.reply_text(
+        format_profile_text(profile),
+        reply_markup=_profile_keyboard(),
+    )
+
+
+@app.on_callback_query(filters.regex("^profile_main$"))
+async def profile_main_callback(client, callback_query: CallbackQuery):
+    await callback_query.answer()
+    profile = await _load_profile(
+        callback_query.from_user.id, callback_query.from_user
+    )
+    await callback_query.edit_message_text(
+        format_profile_text(profile),
+        reply_markup=_profile_keyboard(),
+    )
+
+
+@app.on_callback_query(filters.regex("^profile_badges$"))
+async def profile_badges_callback(client, callback_query: CallbackQuery):
+    await callback_query.answer()
+    profile = await get_user_profile(callback_query.from_user.id)
+    await callback_query.edit_message_text(
+        format_badges_text(profile),
+        reply_markup=InlineKeyboardMarkup(
+            [[InlineKeyboardButton("🔙 Profile", callback_data="profile_main")]]
+        ),
+    )
+
+
+@app.on_callback_query(filters.regex("^profile_history$"))
+async def profile_history_callback(client, callback_query: CallbackQuery):
+    await callback_query.answer()
+    transactions = await get_user_transactions(callback_query.from_user.id, limit=10)
+    await callback_query.edit_message_text(
+        format_history_text(transactions),
+        reply_markup=InlineKeyboardMarkup(
+            [[InlineKeyboardButton("🔙 Profile", callback_data="profile_main")]]
+        ),
+    )
+
+
+@app.on_callback_query(filters.regex("^profile_edit_"))
+async def profile_edit_callback(client, callback_query: CallbackQuery):
+    method = callback_query.data.replace("profile_edit_", "")
+    if method not in {"telebirr", "cbe"}:
+        await callback_query.answer("Unsupported method", show_alert=True)
+        return
+    PROFILE_EDIT_STATE[callback_query.from_user.id] = method
+    await callback_query.answer()
+    if method == "telebirr":
+        prompt = (
+            "💳 <b>Edit Telebirr number</b>\n\n"
+            "Enter new number in format 09XXXXXXXX or +2519XXXXXXXX."
+        )
+    else:
+        prompt = (
+            "🏦 <b>Edit CBE account</b>\n\n"
+            "Enter new 13-digit CBE account number."
+        )
+    await callback_query.edit_message_text(
+        prompt,
+        reply_markup=_profile_cancel_keyboard(),
+    )
+
+
+@app.on_message(filters.private & filters.text)
+async def profile_edit_input(client, message: Message):
+    method = PROFILE_EDIT_STATE.get(message.from_user.id)
+    if not method or message.text.startswith("/"):
+        return
+
+    value = message.text.strip().replace(" ", "")
+    if not validate_payment_value(method, value):
+        if method == "telebirr":
+            return await message.reply_text(
+                "⚠️ Invalid Telebirr number. Use 09XXXXXXXX or +2519XXXXXXXX."
+            )
+        return await message.reply_text(
+            "⚠️ Invalid CBE account. Enter a valid 13-digit account number."
+        )
+
+    await update_user_payment_method(message.from_user.id, method, value)
+    PROFILE_EDIT_STATE.pop(message.from_user.id, None)
+    method_name = "Telebirr" if method == "telebirr" else "CBE"
+    await message.reply_text(
+        f"✅ {method_name} updated: <code>{value}</code>\nUse /profile to review your details."
+    )
