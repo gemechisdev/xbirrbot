@@ -38,9 +38,9 @@ XO_WIN_PRIZE_XCOIN = 10.0
 XO_DRAW_PRIZE_ETB = 4.50
 XO_DRAW_PRIZE_XCOIN = 5.0
 XO_LOSS_CASHBACK = 0.50
-XO_QUEUE_TIMEOUT = 300
-XO_MOVE_TIMEOUT = 60
-XO_INVITE_TIMEOUT = 1800
+XO_QUEUE_TIMEOUT = 300    # seconds; enforced by asyncio cleanup task
+XO_MOVE_TIMEOUT = 60      # seconds per turn; enforced by asyncio timeout task
+XO_INVITE_TIMEOUT = 1800  # 30 minutes; checked on accept
 
 WIN_LINES = [
     (0, 1, 2), (3, 4, 5), (6, 7, 8),
