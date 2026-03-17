@@ -4,7 +4,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
 START_PATH = ROOT / "XbirrBot" / "plugins" / "bot" / "start.py"
-MENU_PATH = ROOT / "XbirrBot" / "plugins" / "games" / "menu.py"
+GAMES_PATH = ROOT / "XbirrBot" / "plugins" / "games" / "games.py"
 LOTTERY_PATH = ROOT / "XbirrBot" / "plugins" / "games" / "lottery.py"
 
 
@@ -26,14 +26,14 @@ def test_start_main_keyboard_includes_games_and_lottery_buttons():
 
 
 def test_games_menu_exposes_lottery_navigation():
-    labels = _string_constants(MENU_PATH)
+    labels = _string_constants(GAMES_PATH)
     assert "🎟 Open Lottery" in labels
     assert "lottery_main" in labels
     assert "🔙 Main menu" in labels
 
 
 def test_games_and_lottery_commands_registered():
-    source = MENU_PATH.read_text()
+    source = GAMES_PATH.read_text()
     lottery_source = LOTTERY_PATH.read_text()
     assert 'filters.command("games") & filters.private' in source
     assert 'filters.command("lottery") & filters.private' in lottery_source
