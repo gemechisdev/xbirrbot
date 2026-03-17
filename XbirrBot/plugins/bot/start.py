@@ -38,7 +38,10 @@ def build_main_keyboard(bot_username: str, is_new_user: bool = False):
                 url=f"https://t.me/{bot_username}?startgroup=true",
             )
         ],
-        [InlineKeyboardButton("📚 Help", callback_data="help_menu")],
+        [
+            InlineKeyboardButton("📚 Help", callback_data="help_menu"),
+            InlineKeyboardButton("👤 Profile", callback_data="profile_main"),
+        ],
     ]
 
     if SUPPORT_CHAT:

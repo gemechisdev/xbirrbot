@@ -12,6 +12,7 @@ Core bot command handlers — the essential user-facing commands that every bot 
 | `help.py` | `/help` | Modular help menu with category navigation via callbacks |
 | `inline.py` | Inline queries | Responds to `@bot_username` inline queries |
 | `settings.py` | `/settings` | Group settings panel (language, clean mode, welcome) |
+| `profile.py` | `/profile` | User profile panel (payout methods, stats, badges, history) |
 
 ## Design Pattern
 

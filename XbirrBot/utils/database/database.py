@@ -1,3 +1,4 @@
+from datetime import datetime, timezone
 from typing import Dict, List, Union
 
 from XbirrBot.core.mongo import mongodb
@@ -138,6 +139,105 @@ async def add_served_user(user_id: int):
     if is_served:
         return
     return await usersdb.insert_one({"user_id": user_id})
+
+
+# ── Profile ────────────────────────────────────────────────────────────
+
+DEFAULT_BADGES = [
+    {"name": "🥇 First Win", "description": "Won your first game"},
+    {"name": "🎟 Lottery Rookie", "description": "First lottery ticket"},
+    {"name": "🔥 7-Day Warrior", "description": "7-day streak"},
+]
+
+
+def _default_profile(user_id: int) -> dict:
+    return {
+        "user_id": user_id,
+        "first_name": "",
+        "last_name": "",
+        "telebirr": "",
+        "cbe": "",
+        "xcoin_balance": 0,
+        "games_played": 0,
+        "wins": 0,
+        "losses": 0,
+        "draws": 0,
+        "total_etb_won": 0,
+        "total_etb_spent": 0,
+        "lottery_tickets_bought": 0,
+        "lottery_wins": 0,
+        "xcoins_earned": 0,
+        "streak_days": 0,
+        "badges_total": 10,
+        "badges": [],
+        "transactions": [],
+    }
+
+
+async def _ensure_user_profile(user_id: int) -> dict:
+    profile = await usersdb.find_one({"user_id": user_id})
+    if profile:
+        return profile
+    default_profile = _default_profile(user_id)
+    await usersdb.insert_one(default_profile)
+    return default_profile
+
+
+async def get_user_profile(user_id: int) -> dict:
+    profile = await _ensure_user_profile(user_id)
+    merged = _default_profile(user_id)
+    merged.update(profile)
+    if not isinstance(merged.get("badges"), list):
+        merged["badges"] = []
+    if not isinstance(merged.get("transactions"), list):
+        merged["transactions"] = []
+    return merged
+
+
+async def update_user_identity(user_id: int, first_name: str, last_name: str = ""):
+    await usersdb.update_one(
+        {"user_id": user_id},
+        {"$set": {"first_name": first_name or "", "last_name": last_name or ""}},
+        upsert=True,
+    )
+
+
+async def update_user_payment_method(user_id: int, method: str, value: str):
+    if method not in {"telebirr", "cbe"}:
+        raise ValueError("Unsupported payment method")
+    await usersdb.update_one(
+        {"user_id": user_id},
+        {"$set": {method: value.strip()}},
+        upsert=True,
+    )
+
+
+async def get_user_transactions(user_id: int, limit: int = 10) -> list:
+    profile = await get_user_profile(user_id)
+    transactions = profile.get("transactions", [])
+    return transactions[: max(0, limit)]
+
+
+async def add_user_transaction(
+    user_id: int,
+    action: str,
+    amount: float,
+    currency: str = "ETB",
+    status: str = "completed",
+):
+    entry = {
+        "action": action,
+        "amount": amount,
+        "currency": currency,
+        "status": status,
+        "created_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+    }
+    await usersdb.update_one(
+        {"user_id": user_id},
+        {"$push": {"transactions": {"$each": [entry], "$position": 0}}},
+        upsert=True,
+    )
+    return entry
 
 
 # ── Served Chats ──────────────────────────────────────────────────────
