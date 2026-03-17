@@ -236,9 +236,6 @@ async def onboarding_payout_input(client, message: Message):
     if not selected_method:
         return
 
-    if message.text.startswith("/"):
-        return
-
     value = message.text.strip()
 
     if selected_method == "telebirr":

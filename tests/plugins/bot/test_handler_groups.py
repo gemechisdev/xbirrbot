@@ -47,7 +47,7 @@ def _has_inverted_slash_regex_filter(expr: ast.AST) -> bool:
     return False
 
 
-def test_profile_edit_input_excludes_slash_commands_from_text_state_handler():
+def test_profile_edit_input_filters_slash_commands():
     decorator = _on_message_decorator_for_function(
         ROOT / "XbirrBot" / "plugins" / "bot" / "profile.py",
         "profile_edit_input",
@@ -56,7 +56,7 @@ def test_profile_edit_input_excludes_slash_commands_from_text_state_handler():
     assert _has_inverted_slash_regex_filter(decorator.args[0])
 
 
-def test_onboarding_input_excludes_slash_commands_from_text_state_handler():
+def test_onboarding_payout_input_filters_slash_commands():
     decorator = _on_message_decorator_for_function(
         ROOT / "XbirrBot" / "plugins" / "bot" / "start.py",
         "onboarding_payout_input",

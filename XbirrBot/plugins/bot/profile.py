@@ -118,7 +118,7 @@ async def profile_edit_callback(client, callback_query: CallbackQuery):
 @app.on_message(filters.private & filters.text & ~filters.regex(r"^/"))
 async def profile_edit_input(client, message: Message):
     method = PROFILE_EDIT_STATE.get(message.from_user.id)
-    if not method or message.text.startswith("/"):
+    if not method:
         return
 
     value = message.text.strip().replace(" ", "")
