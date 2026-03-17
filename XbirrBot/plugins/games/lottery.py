@@ -9,11 +9,14 @@ from XbirrBot.utils.database import (
 )
 
 XCOIN_PER_ETB = 2
+MAX_TICKETS_PER_USER = 3
+MIN_PLAYERS_FOR_DRAW = 3
+PRIZE_PAYOUT_RATE = 0.9
 
 LOTTERY_POOLS = {
-    "pool_5": {"entry_fee_etb": 5.0, "draw_time": "18:00 EAT"},
-    "pool_10": {"entry_fee_etb": 10.0, "draw_time": "21:20 EAT"},
-    "pool_25": {"entry_fee_etb": 25.0, "draw_time": "22:55 EAT"},
+    "pool_5": {"entry_fee_etb": 5.0, "draw_time": "18:00 EAT", "xcoin_per_etb": XCOIN_PER_ETB},
+    "pool_10": {"entry_fee_etb": 10.0, "draw_time": "21:20 EAT", "xcoin_per_etb": XCOIN_PER_ETB},
+    "pool_25": {"entry_fee_etb": 25.0, "draw_time": "22:55 EAT", "xcoin_per_etb": XCOIN_PER_ETB},
 }
 
 LOTTERY_STATE = {
@@ -53,10 +56,13 @@ async def enter_lottery(
     pool = _pool(pool_id, state)
     tickets = pool["tickets"]
     user_ticket_count = _ticket_count_for_user(tickets, user_id)
-    if user_ticket_count >= 3:
+    if user_ticket_count >= MAX_TICKETS_PER_USER:
         return {
             "status": "failed",
-            "reason": f"You already have {user_ticket_count} ticket(s) in this pool. Maximum is 3 per draw.",
+            "reason": (
+                f"You already have {user_ticket_count} ticket(s) in this pool. "
+                f"Maximum is {MAX_TICKETS_PER_USER} per draw."
+            ),
         }
 
     profile = await get_profile_fn(user_id)
@@ -64,7 +70,10 @@ async def enter_lottery(
     payment_mode = (pay_with or "ETB").upper()
 
     if payment_mode == "XCOIN":
-        xcoin_cost = round(entry_fee_etb * XCOIN_PER_ETB, 2)
+        xcoin_cost = round(
+            entry_fee_etb * float(pool["config"].get("xcoin_per_etb", XCOIN_PER_ETB)),
+            2,
+        )
         if float(profile.get("xcoin_balance", 0)) < xcoin_cost:
             return {"status": "failed", "reason": "Insufficient XCoin balance."}
         await adjust_balance_fn(user_id, xcoin_delta=-xcoin_cost)
@@ -130,7 +139,7 @@ def prepare_draw_result(
         return {"status": "failed", "reason": "No tickets in this pool."}
 
     participants = {ticket["user_id"] for ticket in tickets}
-    if len(participants) < 3:
+    if len(participants) < MIN_PLAYERS_FOR_DRAW:
         result = {
             "status": "pending",
             "pool_id": pool_id,
@@ -150,7 +159,7 @@ def prepare_draw_result(
     winner_index = rng.randrange(len(tickets))
     winner_ticket = tickets[winner_index]
     pot_etb = round(sum(float(ticket["entry_fee_etb"]) for ticket in tickets), 2)
-    prize_etb = round(pot_etb * 0.9, 2)
+    prize_etb = round(pot_etb * PRIZE_PAYOUT_RATE, 2)
 
     result = {
         "status": "pending",
@@ -217,7 +226,7 @@ async def approve_draw_result(
             f"Lottery prize ({pool_id})",
             prize_etb,
             "ETB",
-            "pending_manual_payout",
+            "completed",
         )
         if notify_user_fn:
             for ticket in pool["tickets"]:

@@ -74,7 +74,9 @@ def test_enter_lottery_deducts_etb_balance_and_creates_ticket():
     assert result["status"] == "success"
     assert result["ticket_number"] == 1
     assert adjustments == [(11, -10.0, 0)]
-    assert transactions[0][1] == "Lottery ticket (pool_10)"
+    assert transactions == [
+        (11, "Lottery ticket (pool_10)", 10.0, "ETB", "completed")
+    ]
 
 
 def test_enter_lottery_rejects_insufficient_xcoin():
