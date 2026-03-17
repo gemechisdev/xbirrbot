@@ -12,7 +12,8 @@ The `__init__.py` uses Python's `glob` module to scan all subdirectories for `.p
 plugins/
 ├── __init__.py      # Auto-discovery logic
 ├── bot/             # Core bot commands (start, help, settings, inline)
-└── tools/           # Utility commands (ping, id)
+├── tools/           # Utility commands (ping, id)
+└── wallet/          # Wallet flows (balance, deposit, withdraw)
 ```
 
 ## How Auto-Discovery Works

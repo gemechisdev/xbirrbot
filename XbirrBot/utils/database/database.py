@@ -12,6 +12,7 @@ onoffdb = mongodb.onoffper
 queriesdb = mongodb.queries
 sudoersdb = mongodb.sudoers
 usersdb = mongodb.tgusersdb
+withdrawalsdb = mongodb.withdrawals
 
 # In-memory caches
 langm = {}
@@ -239,6 +240,70 @@ async def add_user_transaction(
         upsert=True,
     )
     return entry
+
+
+async def adjust_user_balances(
+    user_id: int, etb_delta: float = 0, xcoin_delta: float = 0
+) -> dict:
+    profile = await get_user_profile(user_id)
+    new_etb_balance = round(float(profile.get("etb_balance", 0)) + float(etb_delta), 2)
+    new_xcoin_balance = round(
+        float(profile.get("xcoin_balance", 0)) + float(xcoin_delta), 2
+    )
+    if new_etb_balance < 0:
+        raise ValueError("Insufficient ETB balance")
+    if new_xcoin_balance < 0:
+        raise ValueError("Insufficient XCoin balance")
+    await usersdb.update_one(
+        {"user_id": user_id},
+        {"$set": {"etb_balance": new_etb_balance, "xcoin_balance": new_xcoin_balance}},
+        upsert=True,
+    )
+    profile["etb_balance"] = new_etb_balance
+    profile["xcoin_balance"] = new_xcoin_balance
+    return profile
+
+
+async def add_withdraw_request(
+    user_id: int,
+    amount: float,
+    method: str,
+    account_value: str,
+) -> dict:
+    reference = f"WD-{datetime.now(timezone.utc).strftime('%Y%m%d-%H%M%S')}-{user_id}"
+    request = {
+        "reference": reference,
+        "user_id": user_id,
+        "amount": float(amount),
+        "method": method,
+        "account_value": (account_value or "").strip(),
+        "status": "pending",
+        "created_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "processed_at": None,
+        "processed_by": None,
+    }
+    await withdrawalsdb.insert_one(request)
+    return request
+
+
+async def approve_withdraw_request(
+    reference: str, admin_id: int, approved: bool = True
+) -> Union[Dict, None]:
+    status = "approved" if approved else "rejected"
+    processed_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    result = await withdrawalsdb.update_one(
+        {"reference": reference, "status": "pending"},
+        {
+            "$set": {
+                "status": status,
+                "processed_by": admin_id,
+                "processed_at": processed_at,
+            }
+        },
+    )
+    if not getattr(result, "matched_count", 0):
+        return None
+    return await withdrawalsdb.find_one({"reference": reference})
 
 
 # ── Served Chats ──────────────────────────────────────────────────────
