@@ -226,7 +226,7 @@ async def onboarding_callback(client, callback_query):
         )
 
 
-@app.on_message(filters.private & filters.text & ~filters.regex(r"^/"))
+@app.on_message(filters.private & filters.text, group=1)
 async def onboarding_payout_input(client, message: Message):
     cleanup_onboarding_state()
     user_id = message.from_user.id

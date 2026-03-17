@@ -5,7 +5,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[3]
 
 
-def _on_message_decorator_for_function(file_path: Path, function_name: str) -> ast.Call:
+def _on_message_group_for_function(file_path: Path, function_name: str) -> int:
     module = ast.parse(file_path.read_text())
 
     for node in module.body:
@@ -20,46 +20,25 @@ def _on_message_decorator_for_function(file_path: Path, function_name: str) -> a
                 isinstance(decorator.func, ast.Attribute)
                 and decorator.func.attr == "on_message"
             ):
-                return decorator
+                for keyword in decorator.keywords:
+                    if keyword.arg == "group" and isinstance(keyword.value, ast.Constant):
+                        return keyword.value.value
+                return 0
 
     raise AssertionError(f"Function {function_name} not found in {file_path}")
 
 
-def _has_inverted_slash_regex_filter(expr: ast.AST) -> bool:
-    for node in ast.walk(expr):
-        if not isinstance(node, ast.UnaryOp) or not isinstance(node.op, ast.Invert):
-            continue
-        operand = node.operand
-        if not isinstance(operand, ast.Call):
-            continue
-        if not (
-            isinstance(operand.func, ast.Attribute)
-            and isinstance(operand.func.value, ast.Name)
-            and operand.func.value.id == "filters"
-            and operand.func.attr == "regex"
-        ):
-            continue
-        if not operand.args:
-            continue
-        arg = operand.args[0]
-        if isinstance(arg, ast.Constant) and arg.value == r"^/":
-            return True
-    return False
-
-
-def test_profile_edit_input_filters_slash_commands():
-    decorator = _on_message_decorator_for_function(
+def test_profile_edit_input_is_registered_after_command_handlers():
+    group = _on_message_group_for_function(
         ROOT / "XbirrBot" / "plugins" / "bot" / "profile.py",
         "profile_edit_input",
     )
-    assert not any(keyword.arg == "group" for keyword in decorator.keywords)
-    assert _has_inverted_slash_regex_filter(decorator.args[0])
+    assert group == 1
 
 
-def test_onboarding_payout_input_filters_slash_commands():
-    decorator = _on_message_decorator_for_function(
+def test_onboarding_input_is_registered_after_command_handlers():
+    group = _on_message_group_for_function(
         ROOT / "XbirrBot" / "plugins" / "bot" / "start.py",
         "onboarding_payout_input",
     )
-    assert not any(keyword.arg == "group" for keyword in decorator.keywords)
-    assert _has_inverted_slash_regex_filter(decorator.args[0])
+    assert group == 1
