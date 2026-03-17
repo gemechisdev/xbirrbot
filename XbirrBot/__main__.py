@@ -7,16 +7,19 @@ and idles until a shutdown signal is received.
 
 import asyncio
 import importlib
+import json
 import os
 import signal
 import sys
 import traceback
+from urllib.parse import urlencode
+from urllib.request import urlopen
 
 import psutil
 from pyrogram import idle
 
 import config
-from config import USERBOT_ENABLED, LOGGER_ID
+from config import USERBOT_ENABLED, LOGGER_ID, BOT_TOKEN
 from XbirrBot import app, userbot, LOGGER
 from XbirrBot.misc import sudo
 from XbirrBot.plugins import ALL_MODULES
@@ -152,6 +155,31 @@ async def _start_client_with_retry(client, name, max_retries=3, base_delay=1,
     return False
 
 
+def _is_peer_id_invalid_error(error: Exception) -> bool:
+    """Return True when an exception indicates an invalid/unresolved Telegram peer."""
+    message = str(error).lower()
+    return "peer id invalid" in message or "peer_id_invalid" in message
+
+
+async def _send_startup_message_via_bot_api(chat_id: int, text: str) -> bool:
+    """Fallback startup notification using Telegram Bot API."""
+    if not BOT_TOKEN:
+        return False
+
+    url = f"https://api.telegram.org/bot{BOT_TOKEN}/sendMessage"
+    payload = urlencode(
+        {"chat_id": str(chat_id), "text": text, "parse_mode": "HTML"}
+    ).encode()
+
+    def _post():
+        with urlopen(url, data=payload, timeout=10) as response:
+            return json.loads(response.read().decode("utf-8"))
+
+    result = await asyncio.to_thread(_post)
+
+    return bool(result.get("ok"))
+
+
 # ---------------------------------------------------------------------------
 # Connection health monitor
 # ---------------------------------------------------------------------------
@@ -219,10 +247,24 @@ async def init():
 
     # Send startup notification to the log channel
     if LOGGER_ID:
+        startup_text = f"<b>{app.mention}</b> started successfully!"
         try:
-            await app.send_message(LOGGER_ID, f"<b>{app.mention}</b> started successfully!")
+            await app.send_message(LOGGER_ID, startup_text)
         except Exception as e:
             LOGGER(__name__).warning(f"Could not send startup message: {e}")
+            if _is_peer_id_invalid_error(e):
+                try:
+                    sent = await _send_startup_message_via_bot_api(
+                        LOGGER_ID, startup_text
+                    )
+                    if sent:
+                        LOGGER(__name__).info(
+                            "Startup message sent via Bot API fallback."
+                        )
+                except Exception as fallback_error:
+                    LOGGER(__name__).warning(
+                        f"Bot API fallback for startup message failed: {fallback_error}"
+                    )
 
     LOGGER(__name__).info(f"{app.name} started successfully!")
 
