@@ -21,8 +21,9 @@ def _payment_display(value: str) -> str:
 
 def format_profile_text(profile: dict) -> str:
     badges = profile.get("badges", [])
+    badges_total = profile.get("badges_total", TOTAL_BADGES)
     unlocked = len(badges)
-    to_unlock = max(0, TOTAL_BADGES - unlocked)
+    to_unlock = max(0, badges_total - unlocked)
     recent_transactions = profile.get("transactions", [])[:5]
 
     history = (

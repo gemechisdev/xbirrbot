@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Dict, List, Union
 
 from XbirrBot.core.mongo import mongodb
@@ -168,6 +168,7 @@ def _default_profile(user_id: int) -> dict:
         "lottery_wins": 0,
         "xcoins_earned": 0,
         "streak_days": 0,
+        "badges_total": 10,
         "badges": [],
         "transactions": [],
     }
@@ -214,7 +215,7 @@ async def update_user_payment_method(user_id: int, method: str, value: str):
 async def get_user_transactions(user_id: int, limit: int = 10) -> list:
     profile = await get_user_profile(user_id)
     transactions = profile.get("transactions", [])
-    return transactions[: max(1, limit)]
+    return transactions[: max(0, limit)]
 
 
 async def add_user_transaction(
@@ -229,7 +230,7 @@ async def add_user_transaction(
         "amount": amount,
         "currency": currency,
         "status": status,
-        "created_at": datetime.utcnow().isoformat(timespec="seconds"),
+        "created_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
     }
     await usersdb.update_one(
         {"user_id": user_id},
