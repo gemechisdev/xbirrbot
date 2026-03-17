@@ -3,6 +3,7 @@ from pyrogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMa
 
 from XbirrBot import app
 from XbirrBot.plugins.wallet.helpers import format_wallet_text
+from XbirrBot.plugins.wallet.state import WALLET_FLOW_STATE
 from XbirrBot.utils.database import get_user_profile, get_user_transactions
 
 
@@ -31,5 +32,6 @@ async def wallet_private(client, message: Message):
 @app.on_callback_query(filters.regex("^wallet_main$"))
 async def wallet_main_callback(client, callback_query: CallbackQuery):
     await callback_query.answer()
+    WALLET_FLOW_STATE.pop(callback_query.from_user.id, None)
     text = await _wallet_text_for_user(callback_query.from_user.id)
     await callback_query.edit_message_text(text, reply_markup=wallet_keyboard())

@@ -60,7 +60,7 @@ async def wallet_withdraw_callback(client, callback_query: CallbackQuery):
     )
 
 
-@app.on_message(filters.private & filters.text, group=1)
+@app.on_message(filters.private & filters.text, group=3)
 async def wallet_withdraw_amount_input(client, message: Message):
     state = WALLET_FLOW_STATE.get(message.from_user.id)
     if not state or state.get("flow") != "withdraw_amount":
