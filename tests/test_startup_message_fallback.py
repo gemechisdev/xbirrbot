@@ -83,7 +83,7 @@ def test_send_startup_message_via_bot_api_uses_expected_payload(monkeypatch):
     payload = parse_qs(captured["data"].decode())
     assert payload["chat_id"] == ["-1003029976514"]
     assert payload["text"] == ["<b>up</b>"]
-    assert payload["parse_mode"] == ["HTML"]
+    assert "parse_mode" not in payload
     assert captured["timeout"] == 10
 
 

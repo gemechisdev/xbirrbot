@@ -7,7 +7,6 @@ Connection retry logic is handled externally by the caller
 """
 
 from pyrogram import Client, errors
-from pyrogram.enums import ChatMemberStatus
 
 import config
 
@@ -60,51 +59,28 @@ class Hotty(Client):
                 "LOGGER_ID is not set — skipping log channel notifications."
             )
         else:
-            # Resolve the log channel peer so Pyrogram can interact with it.
-            # This is necessary when using in_memory sessions because there
-            # is no persisted peer cache from previous runs.
-            try:
-                await self.get_chat(config.LOGGER_ID)
-            except Exception as ex:
-                logger.warning(
-                    f"Could not resolve LOGGER_ID ({config.LOGGER_ID}): {ex}. "
-                    "Make sure the bot has been added to the log channel/group."
-                )
-
             # Send startup notification to the log channel/group.
             try:
                 await self.send_message(
                     chat_id=config.LOGGER_ID,
                     text=(
-                        f"<b>» {self.mention} started</b>\n\n"
-                        f"ID: <code>{self.id}</code>\n"
+                        "» Bot started\n\n"
+                        f"ID: {self.id}\n"
                         f"Name: {self.name}\n"
                         f"Username: @{self.username}"
                     ),
+                    parse_mode=None,
                 )
             except (errors.ChannelInvalid, errors.PeerIdInvalid):
-                logger.error(
-                    "Bot cannot access the log group/channel. "
-                    "Make sure the bot has been added to LOGGER_ID."
+                logger.warning(
+                    "Could not send startup message through MTProto because "
+                    "LOGGER_ID could not be resolved in this bot session. "
+                    "Startup fallback will be attempted via Bot API."
                 )
             except Exception as ex:
                 logger.error(
                     f"Failed to send startup message to log channel: "
                     f"{type(ex).__name__}"
-                )
-
-            # Verify the bot is an admin in the log channel.
-            try:
-                member = await self.get_chat_member(config.LOGGER_ID, self.id)
-                if member.status != ChatMemberStatus.ADMINISTRATOR:
-                    logger.error(
-                        "Please promote the bot as an admin in the log "
-                        "group/channel."
-                    )
-            except Exception as ex:
-                logger.error(
-                    f"Could not verify admin status in LOGGER_ID "
-                    f"({config.LOGGER_ID}): {ex}"
                 )
 
         # Update config.BOT_NAME with the actual name from Telegram

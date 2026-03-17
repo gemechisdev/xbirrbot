@@ -23,7 +23,9 @@ def _profile_keyboard() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(
         [
             [InlineKeyboardButton("💳 Edit Telebirr", callback_data="profile_edit_telebirr")],
+            [InlineKeyboardButton("🗑 Remove Telebirr", callback_data="profile_remove_telebirr")],
             [InlineKeyboardButton("🏦 Edit CBE account", callback_data="profile_edit_cbe")],
+            [InlineKeyboardButton("🗑 Remove CBE account", callback_data="profile_remove_cbe")],
             [InlineKeyboardButton("📊 Full history", callback_data="profile_history")],
             [InlineKeyboardButton("🏅 My badges", callback_data="profile_badges")],
             [InlineKeyboardButton("🔙 Main menu", callback_data="start_back")],
@@ -33,7 +35,7 @@ def _profile_keyboard() -> InlineKeyboardMarkup:
 
 def _profile_cancel_keyboard() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(
-        [[InlineKeyboardButton("❌ Cancel", callback_data="profile_main")]]
+        [[InlineKeyboardButton("🔙 Back profile", callback_data="profile_main")]]
     )
 
 
@@ -99,19 +101,45 @@ async def profile_edit_callback(client, callback_query: CallbackQuery):
         return
     PROFILE_EDIT_STATE[callback_query.from_user.id] = method
     await callback_query.answer()
+    profile = await get_user_profile(callback_query.from_user.id)
+    current_value = (profile.get(method) or "").strip()
+    current_value_text = (
+        f"Current: <code>{current_value}</code>\n\n"
+        if current_value
+        else "Current: Not linked yet.\n\n"
+    )
     if method == "telebirr":
         prompt = (
             "💳 <b>Edit Telebirr number</b>\n\n"
+            f"{current_value_text}"
             "Enter new number in format 09XXXXXXXX or +2519XXXXXXXX."
         )
     else:
         prompt = (
             "🏦 <b>Edit CBE account</b>\n\n"
+            f"{current_value_text}"
             "Enter new 13-digit CBE account number."
         )
     await callback_query.edit_message_text(
         prompt,
         reply_markup=_profile_cancel_keyboard(),
+    )
+
+
+@app.on_callback_query(filters.regex("^profile_remove_"))
+async def profile_remove_callback(client, callback_query: CallbackQuery):
+    method = callback_query.data.replace("profile_remove_", "")
+    if method not in {"telebirr", "cbe"}:
+        await callback_query.answer("Unsupported method", show_alert=True)
+        return
+
+    await update_user_payment_method(callback_query.from_user.id, method, "")
+    method_name = "Telebirr" if method == "telebirr" else "CBE account"
+    await callback_query.answer(f"{method_name} removed.")
+    profile = await _load_profile(callback_query.from_user.id, callback_query.from_user)
+    await callback_query.edit_message_text(
+        format_profile_text(profile),
+        reply_markup=_profile_keyboard(),
     )
 
 
