@@ -1,6 +1,6 @@
-# 🚀 StarterBot
+# 🚀 XbirrBot
 
-A professional, modular Telegram bot template built with [pyrotgfork](https://github.com/TelegramPlayGround/pyrogram). StarterBot provides a clean, extensible architecture with auto-loading plugins, MongoDB integration, rate limiting, multi-language support, and optional userbot capabilities — everything you need to build a production-ready Telegram bot.
+A professional, modular Telegram bot template built with [pyrotgfork](https://github.com/TelegramPlayGround/pyrogram). XbirrBot provides a clean, extensible architecture with auto-loading plugins, MongoDB integration, rate limiting, multi-language support, and optional userbot capabilities — everything you need to build a production-ready Telegram bot.
 
 ---
 
@@ -32,7 +32,7 @@ A professional, modular Telegram bot template built with [pyrotgfork](https://gi
 │   ├── __init__.py        # YAML loader & language management
 │   ├── helpers.py         # Help message templates
 │   └── langs/en.yml       # English strings
-└── StarterBot/            # Main bot package
+└── XbirrBot/            # Main bot package
     ├── __init__.py         # Package bootstrap (creates bot client)
     ├── __main__.py         # Async entry point (starts bot, loads plugins)
     ├── logging.py          # Centralized logging configuration
@@ -68,8 +68,8 @@ A professional, modular Telegram bot template built with [pyrotgfork](https://gi
 ### 1. Clone the Repository
 
 ```bash
-git clone https://github.com/your-username/StarterBot.git
-cd StarterBot
+git clone https://github.com/your-username/XbirrBot.git
+cd XbirrBot
 ```
 
 ### 2. Install Dependencies
@@ -95,7 +95,7 @@ Edit `.env` with your credentials (see [Configuration](#-configuration) below).
 python main.py
 
 # Or run the bot directly
-python -m StarterBot
+python -m XbirrBot
 ```
 
 ---
@@ -110,7 +110,7 @@ All configuration is managed through environment variables. See `.env.example` f
 | `API_HASH` | ✅ | Telegram API Hash from [my.telegram.org](https://my.telegram.org) |
 | `BOT_TOKEN` | ✅ | Bot token from [@BotFather](https://t.me/BotFather) |
 | `MONGO_DB_URI` | ✅ | MongoDB connection string (e.g. `mongodb+srv://...`) |
-| `BOT_NAME` | ❌ | Bot display name (default: `StarterBot`) |
+| `BOT_NAME` | ❌ | Bot display name (default: `XbirrBot`) |
 | `OWNER_ID` | ✅ | Your Telegram user ID |
 | `LOGGER_ID` | ✅ | Chat ID for logging (bot must be admin) |
 | `STRING_SESSION` | ❌ | pyrotgfork string session for userbot |
@@ -127,17 +127,17 @@ All configuration is managed through environment variables. See `.env.example` f
 
 ## 🔌 How to Add New Plugins
 
-Plugins are auto-discovered from `StarterBot/plugins/` subdirectories. Simply create a new `.py` file and it will be loaded on startup.
+Plugins are auto-discovered from `XbirrBot/plugins/` subdirectories. Simply create a new `.py` file and it will be loaded on startup.
 
 ### Example: Adding a `/weather` command
 
-Create `StarterBot/plugins/tools/weather.py`:
+Create `XbirrBot/plugins/tools/weather.py`:
 
 ```python
 from pyrogram import Client, filters
 from pyrogram.types import Message
 
-from StarterBot.utils.decorators import language
+from XbirrBot.utils.decorators import language
 
 
 @Client.on_message(filters.command("weather"))
@@ -174,7 +174,7 @@ from pyrogram.types import Message
 
 @Client.on_message(filters.command("hello"))
 async def hello_cmd(client: Client, message: Message):
-    await message.reply_text("👋 Hello! I'm StarterBot.")
+    await message.reply_text("👋 Hello! I'm XbirrBot.")
 ```
 
 ### Command with Language Support
@@ -183,7 +183,7 @@ async def hello_cmd(client: Client, message: Message):
 from pyrogram import Client, filters
 from pyrogram.types import Message
 
-from StarterBot.utils.decorators import language
+from XbirrBot.utils.decorators import language
 
 
 @Client.on_message(filters.command("greet"))
@@ -205,7 +205,7 @@ greeting_message: "👋 Welcome! How can I help you?"
 from pyrogram import Client, filters
 from pyrogram.types import Message
 
-from StarterBot.utils.decorators import AdminActual, language
+from XbirrBot.utils.decorators import AdminActual, language
 
 
 @Client.on_message(filters.command("ban") & filters.group)
@@ -224,7 +224,7 @@ async def ban_cmd(client: Client, message: Message):
 from pyrogram import Client, filters
 from pyrogram.types import Message
 
-from StarterBot.utils.rate_limiter import rate_limit_by_user
+from XbirrBot.utils.rate_limiter import rate_limit_by_user
 
 
 @Client.on_message(filters.command("expensive"))
@@ -238,7 +238,7 @@ async def expensive_cmd(client: Client, message: Message):
 
 ## 🤖 Optional Userbot
 
-StarterBot supports an optional userbot (user-account client) for operations that require a user account rather than a bot account.
+XbirrBot supports an optional userbot (user-account client) for operations that require a user account rather than a bot account.
 
 ### Setup
 
@@ -249,7 +249,7 @@ StarterBot supports an optional userbot (user-account client) for operations tha
 The userbot client is available as:
 
 ```python
-from StarterBot import userbot
+from XbirrBot import userbot
 
 if userbot:
     # userbot is a pyrotgfork Client instance
@@ -303,7 +303,7 @@ services:
 
 When running via `main.py`, the bot exposes:
 
-- `GET /` — `{"message": "StarterBot is running"}`
+- `GET /` — `{"message": "XbirrBot is running"}`
 - `GET /health` — `{"status": "healthy", "uptime_seconds": ...}` (503 if unhealthy)
 - `GET /ping` or `HEAD /ping` — Quick liveness probe
 
