@@ -1,3 +1,4 @@
+import logging
 import random
 from datetime import datetime, timezone
 
@@ -7,6 +8,17 @@ from XbirrBot.utils.database import (
     get_served_users,
     get_user_profile,
 )
+
+_log = logging.getLogger(__name__)
+
+try:
+    from pyrogram import filters
+    from pyrogram.types import Message
+
+    from XbirrBot import app
+except (ImportError, ModuleNotFoundError):
+    app = None
+    _log.warning("Pyrogram not available; /lottery command handler is not registered.")
 
 XCOIN_PER_ETB = 2
 MAX_TICKETS_PER_USER = 3
@@ -302,3 +314,18 @@ async def broadcast_latest_result(
         await send_message_fn(user_id, message)
         sent += 1
     return sent
+
+
+if app is not None:
+
+    @app.on_message(filters.command("lottery") & filters.private)
+    async def lottery_private(client, message: Message):
+        from XbirrBot.plugins.games.lobby import (
+            lottery_lobby_keyboard,
+            lottery_lobby_text,
+        )
+
+        await message.reply_text(
+            lottery_lobby_text(),
+            reply_markup=lottery_lobby_keyboard(),
+        )

@@ -2,6 +2,12 @@ from pyrogram import filters
 from pyrogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, Message
 
 from XbirrBot import app
+from XbirrBot.plugins.games.lobby import (
+    lottery_lobby_keyboard,
+    lottery_lobby_text,
+    pool_label,
+    pool_stats,
+)
 from XbirrBot.plugins.games.lottery import (
     LOTTERY_POOLS,
     LOTTERY_STATE,
@@ -10,17 +16,8 @@ from XbirrBot.plugins.games.lottery import (
     enter_lottery,
 )
 
-
-def _pool_label(pool_id: str) -> str:
-    entry_fee = LOTTERY_POOLS[pool_id]["entry_fee_etb"]
-    return f"{entry_fee:.0f} ETB Pool"
-
-
-def _pool_stats(pool_id: str, state: dict = LOTTERY_STATE) -> tuple[int, float]:
-    tickets = state["pools"][pool_id]["tickets"]
-    players = len({ticket["user_id"] for ticket in tickets})
-    pot_etb = round(sum(float(ticket["entry_fee_etb"]) for ticket in tickets), 2)
-    return players, pot_etb
+PAYMENT_METHOD_ETB = "ETB"
+PAYMENT_METHOD_XCOIN = "XCOIN"
 
 
 def _games_keyboard() -> InlineKeyboardMarkup:
@@ -32,41 +29,21 @@ def _games_keyboard() -> InlineKeyboardMarkup:
     )
 
 
-def _lottery_lobby_text(state: dict = LOTTERY_STATE) -> str:
-    lines = ["🎟 <b>xbirr Lottery</b>", "", "Active pools:", ""]
-    for pool_id in ("pool_5", "pool_10", "pool_25"):
-        players, pot_etb = _pool_stats(pool_id, state=state)
-        draw_time = state["pools"][pool_id]["config"]["draw_time"]
-        lines.append(
-            f"🟢 {_pool_label(pool_id)} │ {players} players │ Pot: {pot_etb:.2f} ETB │ Closes {draw_time}"
-        )
-    return "\n".join(lines)
-
-
-def _lottery_lobby_keyboard() -> InlineKeyboardMarkup:
-    return InlineKeyboardMarkup(
-        [
-            [InlineKeyboardButton("Join 5 ETB Pool", callback_data="lottery_join:pool_5")],
-            [InlineKeyboardButton("Join 10 ETB Pool", callback_data="lottery_join:pool_10")],
-            [InlineKeyboardButton("Join 25 ETB Pool", callback_data="lottery_join:pool_25")],
-            [
-                InlineKeyboardButton("🎫 My Tickets", callback_data="lottery_tickets"),
-                InlineKeyboardButton("📜 Past Results", callback_data="lottery_results"),
-            ],
-            [InlineKeyboardButton("📋 Rules", callback_data="lottery_rules")],
-            [
-                InlineKeyboardButton("🔙 Games", callback_data="games_main"),
-                InlineKeyboardButton("🏠 Main menu", callback_data="start_back"),
-            ],
-        ]
-    )
-
-
 def _lottery_entry_keyboard(pool_id: str) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(
         [
-            [InlineKeyboardButton("💵 Pay with ETB", callback_data=f"lottery_pay:{pool_id}:ETB")],
-            [InlineKeyboardButton("🪙 Pay with XCoin", callback_data=f"lottery_pay:{pool_id}:XCOIN")],
+            [
+                InlineKeyboardButton(
+                    "💵 Pay with ETB",
+                    callback_data=f"lottery_pay:{pool_id}:{PAYMENT_METHOD_ETB}",
+                )
+            ],
+            [
+                InlineKeyboardButton(
+                    "🪙 Pay with XCoin",
+                    callback_data=f"lottery_pay:{pool_id}:{PAYMENT_METHOD_XCOIN}",
+                )
+            ],
             [InlineKeyboardButton("🔙 Lottery lobby", callback_data="lottery_main")],
         ]
     )
@@ -89,20 +66,12 @@ async def games_main_callback(client, callback_query: CallbackQuery):
     )
 
 
-@app.on_message(filters.command("lottery") & filters.private)
-async def lottery_private(client, message: Message):
-    await message.reply_text(
-        _lottery_lobby_text(),
-        reply_markup=_lottery_lobby_keyboard(),
-    )
-
-
 @app.on_callback_query(filters.regex("^lottery_main$"))
 async def lottery_main_callback(client, callback_query: CallbackQuery):
     await callback_query.answer()
     await callback_query.edit_message_text(
-        _lottery_lobby_text(),
-        reply_markup=_lottery_lobby_keyboard(),
+        lottery_lobby_text(),
+        reply_markup=lottery_lobby_keyboard(),
     )
 
 
@@ -113,14 +82,14 @@ async def lottery_join_callback(client, callback_query: CallbackQuery):
         await callback_query.answer("Unsupported pool", show_alert=True)
         return
 
-    players, pot_etb = _pool_stats(pool_id)
+    players, pot_etb = pool_stats(pool_id)
     fee = LOTTERY_POOLS[pool_id]["entry_fee_etb"]
     next_pot = round(pot_etb + fee, 2)
-    draw_time = LOTTERY_POOLS[pool_id]["draw_time"]
+    draw_time = LOTTERY_STATE["pools"][pool_id]["config"]["draw_time"]
 
     await callback_query.answer()
     await callback_query.edit_message_text(
-        f"🎟 <b>{_pool_label(pool_id)}</b>\n\n"
+        f"🎟 <b>{pool_label(pool_id)}</b>\n\n"
         f"Pot now: {pot_etb:.2f} ETB\n"
         f"After you: {next_pot:.2f} ETB\n"
         f"Draw time: {draw_time}\n\n"
@@ -146,11 +115,11 @@ async def lottery_pay_callback(client, callback_query: CallbackQuery):
         await callback_query.answer(result.get("reason", "Could not buy ticket."), show_alert=True)
         return
 
-    players, pot_etb = _pool_stats(pool_id)
+    players, pot_etb = pool_stats(pool_id)
     await callback_query.answer("Ticket purchased")
     await callback_query.edit_message_text(
         f"🎟 You're in! Ticket #{result['ticket_number']}\n"
-        f"{_pool_label(pool_id)} │ Pot: {pot_etb:.2f} ETB │ {players} players\n"
+        f"{pool_label(pool_id)} │ Pot: {pot_etb:.2f} ETB │ {players} players\n"
         f"Draw: {result['draw_time']}\n\n"
         "Good luck! 🍀",
         reply_markup=InlineKeyboardMarkup(
@@ -180,7 +149,7 @@ async def lottery_tickets_callback(client, callback_query: CallbackQuery):
         ]
         if not user_tickets:
             continue
-        rows.append(f"{_pool_label(pool_id)}: " + ", ".join(f"#{num}" for num in user_tickets))
+        rows.append(f"{pool_label(pool_id)}: " + ", ".join(f"#{num}" for num in user_tickets))
 
     if not rows:
         text = "🎫 <b>Active Tickets</b>\n\nYou don't have active tickets yet."
@@ -205,10 +174,12 @@ async def lottery_results_callback(client, callback_query: CallbackQuery):
             continue
         latest = history[-1]
         if latest["draw_status"] == "cancelled":
-            lines.append(f"{_pool_label(pool_id)} — Cancelled (<{MIN_PLAYERS_FOR_DRAW} players)")
+            lines.append(
+                f"{pool_label(pool_id)} — Cancelled (under {MIN_PLAYERS_FOR_DRAW} players)"
+            )
         else:
             lines.append(
-                f"{_pool_label(pool_id)} — Winner ticket #{latest['winner_ticket_number']} │ Prize: {latest['prize_etb']:.2f} ETB"
+                f"{pool_label(pool_id)} — Winner ticket #{latest['winner_ticket_number']} │ Prize: {latest['prize_etb']:.2f} ETB"
             )
 
     if len(lines) == 2:
