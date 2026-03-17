@@ -46,8 +46,8 @@ def build_main_keyboard(bot_username: str, is_new_user: bool = False):
     ]
 
     if SUPPORT_CHAT:
-        buttons[1].append(
-            InlineKeyboardButton("💬 Support", url=SUPPORT_CHAT)
+        buttons.append(
+            [InlineKeyboardButton("💬 Support", url=SUPPORT_CHAT)]
         )
 
     if is_new_user:

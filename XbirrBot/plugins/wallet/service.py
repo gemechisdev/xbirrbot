@@ -5,6 +5,8 @@ from XbirrBot.utils.database import (
     adjust_user_balances,
     approve_withdraw_request,
     get_user_profile,
+    is_txid_used,
+    mark_txid_used,
 )
 from XbirrBot.utils.external.verifier import verify_transaction
 
@@ -16,7 +18,15 @@ async def process_deposit(
     verify_fn=verify_transaction,
     adjust_balance_fn=adjust_user_balances,
     add_transaction_fn=add_user_transaction,
+    is_txid_used_fn=is_txid_used,
+    mark_txid_used_fn=mark_txid_used,
 ) -> dict:
+    if await is_txid_used_fn(txid):
+        return {
+            "status": "failed",
+            "reason": "This TxID has already been used for a deposit.",
+        }
+
     verification = verify_fn(txid)
     if verification.get("status") != "success":
         return {
@@ -37,6 +47,7 @@ async def process_deposit(
         "ETB",
         "verified",
     )
+    await mark_txid_used_fn(txid, user_id)
     return {
         "status": "success",
         "amount": amount,

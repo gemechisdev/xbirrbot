@@ -21,12 +21,17 @@ def _load_service_module():
     async def _noop(*args, **kwargs):
         return {}
 
+    async def _is_txid_used_stub(txid):
+        return False
+
     fake_db = ModuleType("XbirrBot.utils.database")
     fake_db.add_user_transaction = _noop
     fake_db.add_withdraw_request = _noop
     fake_db.adjust_user_balances = _noop
     fake_db.approve_withdraw_request = _noop
     fake_db.get_user_profile = _noop
+    fake_db.is_txid_used = _is_txid_used_stub
+    fake_db.mark_txid_used = _noop
 
     fake_verifier = ModuleType("XbirrBot.utils.external.verifier")
     fake_verifier.verify_transaction = lambda txid: {"status": "failed", "reason": "stub"}

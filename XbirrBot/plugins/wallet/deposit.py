@@ -67,12 +67,18 @@ async def wallet_deposit_input(client, message: Message):
         _log.exception("Deposit processing error for user %s: %s", message.from_user.id, exc)
         WALLET_FLOW_STATE.pop(message.from_user.id, None)
         return await message.reply_text(
-            "❌ Deposit failed due to an internal error. Please try again later."
+            "❌ Deposit failed due to an internal error. Please try again later.",
+            reply_markup=InlineKeyboardMarkup(
+                [[InlineKeyboardButton("🔙 Back", callback_data="wallet_main")]]
+            ),
         )
 
     if result.get("status") != "success":
         return await message.reply_text(
-            f"❌ Deposit verification failed.\nReason: {result.get('reason')}"
+            f"❌ Deposit verification failed.\nReason: {result.get('reason')}",
+            reply_markup=InlineKeyboardMarkup(
+                [[InlineKeyboardButton("🔙 Back", callback_data="wallet_main")]]
+            ),
         )
 
     WALLET_FLOW_STATE.pop(message.from_user.id, None)
@@ -82,4 +88,7 @@ async def wallet_deposit_input(client, message: Message):
         f"Method: {result['method']}\n"
         f"TxID: {result['txid']}\n"
         f"New balance: {result['new_balance']:.2f} ETB",
+        reply_markup=InlineKeyboardMarkup(
+            [[InlineKeyboardButton("🔙 Back", callback_data="wallet_main")]]
+        ),
     )
