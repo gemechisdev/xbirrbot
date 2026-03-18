@@ -18,7 +18,7 @@ XCOIN_REFERRAL_REWARD = 5
 
 try:
     from pyrogram import filters
-    from pyrogram.types import InlineKeyboardButton, InlineKeyboardMarkup
+    from pyrogram.types import CopyTextButton, InlineKeyboardButton, InlineKeyboardMarkup
 
     from XbirrBot import app
 except (ImportError, ModuleNotFoundError):
@@ -38,7 +38,7 @@ def build_referral_home_keyboard(user_id: int) -> "InlineKeyboardMarkup":
     )
     return InlineKeyboardMarkup(
         [
-            [InlineKeyboardButton("📋 Copy link", copy_text=referral_link)],
+            [InlineKeyboardButton("📋 Copy link", copy_text=CopyTextButton(text=referral_link))],
             [InlineKeyboardButton("📤 Share link", url=share_url)],
             [InlineKeyboardButton("📊 My referral list", callback_data="referral_list")],
             [InlineKeyboardButton("🔙 Main menu", callback_data="start_back")],
@@ -155,6 +155,14 @@ async def handle_referral_start(client, message, referrer_id_str: str) -> None:
 
 
 if app is not None:
+
+    @app.on_message(filters.command(["invite", "refer", "referral"]) & filters.private)
+    async def referral_command(client, message):
+        user_id = message.from_user.id
+        await update_streak_activity(user_id)
+        text = await get_referral_home_text(user_id)
+        keyboard = build_referral_home_keyboard(user_id)
+        await message.reply_text(text, reply_markup=keyboard)
 
     @app.on_callback_query(filters.regex("^referral_main$"))
     async def referral_main_callback(client, callback_query):
