@@ -30,6 +30,7 @@ except (ImportError, ModuleNotFoundError):
 # ---------------------------------------------------------------------------
 
 RPS_ENTRY_FEE = 5.0
+RPS_XCOIN_ENTRY_FEE = 15.0  # 1 ETB = 3 XCoins → 5 ETB = 15 XCoins
 RPS_WIN_PRIZE_RANDOM = 9.0
 RPS_WIN_PRIZE_FRIEND = 8.0
 RPS_WIN_PRIZE_XCOIN = 10.0
@@ -112,6 +113,7 @@ async def join_rps_queue(
     get_profile_fn=get_user_profile,
     adjust_balance_fn=adjust_user_balances,
     add_transaction_fn=add_user_transaction,
+    use_xcoin: bool = False,
 ) -> dict:
     queue = state.setdefault("queue", [])
 
@@ -119,13 +121,18 @@ async def join_rps_queue(
         return {"status": "failed", "reason": "You are already in the queue."}
 
     profile = await get_profile_fn(user_id)
-    if float(profile.get("etb_balance", 0)) < RPS_ENTRY_FEE:
-        return {"status": "failed", "reason": "Insufficient ETB balance."}
+    if use_xcoin:
+        if float(profile.get("xcoin_balance", 0)) < RPS_XCOIN_ENTRY_FEE:
+            return {"status": "failed", "reason": "Insufficient XCoin balance."}
+        await adjust_balance_fn(user_id, xcoin_delta=-RPS_XCOIN_ENTRY_FEE)
+        await add_transaction_fn(user_id, "RPS entry fee (random)", RPS_XCOIN_ENTRY_FEE, "XCoin", "completed")
+    else:
+        if float(profile.get("etb_balance", 0)) < RPS_ENTRY_FEE:
+            return {"status": "failed", "reason": "Insufficient ETB balance."}
+        await adjust_balance_fn(user_id, etb_delta=-RPS_ENTRY_FEE)
+        await add_transaction_fn(user_id, "RPS entry fee (random)", RPS_ENTRY_FEE, "ETB", "completed")
 
-    await adjust_balance_fn(user_id, etb_delta=-RPS_ENTRY_FEE)
-    await add_transaction_fn(user_id, "RPS entry fee (random)", RPS_ENTRY_FEE, "ETB", "completed")
-
-    queue.append({"user_id": user_id, "name": name, "timestamp": time.time()})
+    queue.append({"user_id": user_id, "name": name, "timestamp": time.time(), "use_xcoin": use_xcoin})
 
     if len(queue) >= 2:
         game = _match_from_queue(state)
