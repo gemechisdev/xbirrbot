@@ -18,7 +18,7 @@ XCOIN_REFERRAL_REWARD = 5
 
 try:
     from pyrogram import filters
-    from pyrogram.types import InlineKeyboardButton, InlineKeyboardMarkup
+    from pyrogram.types import CopyTextButton, InlineKeyboardButton, InlineKeyboardMarkup
 
     from XbirrBot import app
 except (ImportError, ModuleNotFoundError):
@@ -38,6 +38,7 @@ def build_referral_home_keyboard(user_id: int) -> "InlineKeyboardMarkup":
     )
     return InlineKeyboardMarkup(
         [
+            [InlineKeyboardButton("📋 Copy link", copy_text=CopyTextButton(text=referral_link))],
             [InlineKeyboardButton("📤 Share link", url=share_url)],
             [InlineKeyboardButton("📊 My referral list", callback_data="referral_list")],
             [InlineKeyboardButton("🔙 Main menu", callback_data="start_back")],

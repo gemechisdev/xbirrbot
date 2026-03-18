@@ -199,9 +199,9 @@ def test_referral_reward_constant():
     assert mod.XCOIN_REFERRAL_REWARD == 5
 
 
-def test_build_referral_home_keyboard_no_copy_text_button():
-    """Keyboard must not rely on CopyTextButton; Share link button must be present."""
-    from pyrogram.types import InlineKeyboardButton, InlineKeyboardMarkup
+def test_build_referral_home_keyboard_copy_text_button():
+    """Copy link button must use CopyTextButton with the full https:// referral link."""
+    from pyrogram.types import CopyTextButton, InlineKeyboardButton, InlineKeyboardMarkup
 
     mod = _load_referral_module()
     kb = mod.build_referral_home_keyboard(99999)
@@ -210,16 +210,18 @@ def test_build_referral_home_keyboard_no_copy_text_button():
 
     all_buttons = [btn for row in kb.inline_keyboard for btn in row]
 
-    # No button should use copy_text (CopyTextButton) - that caused silent failures
-    for btn in all_buttons:
-        assert btn.copy_text is None, f"CopyTextButton still present on button '{btn.text}'"
+    # Copy link button must be present and use CopyTextButton
+    copy_btn = next((b for b in all_buttons if "Copy link" in b.text), None)
+    assert copy_btn is not None, "'Copy link' button not found in keyboard"
+    assert copy_btn.copy_text is not None, "Copy link button must use CopyTextButton"
+    assert isinstance(copy_btn.copy_text, CopyTextButton)
+    # CopyTextButton text must be the full https:// referral link
+    assert copy_btn.copy_text.text == "https://t.me/xbirrbot?start=ref_99999"
 
-    # Share link URL button must be present and use a URL
+    # Share link URL button must also be present
     share_btn = next((b for b in all_buttons if "Share link" in b.text), None)
     assert share_btn is not None, "Share link button not found"
     assert share_btn.url is not None
-
-    # Referral link in the URL should contain the user_id
     assert "99999" in share_btn.url
 
 
