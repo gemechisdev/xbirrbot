@@ -47,6 +47,10 @@ def build_main_keyboard(bot_username: str, is_new_user: bool = False):
             InlineKeyboardButton("👤 Profile", callback_data="profile_main"),
             InlineKeyboardButton("💰 Wallet", callback_data="wallet_main"),
         ],
+        [
+            InlineKeyboardButton("🏆 Leaderboard", callback_data="lb_main"),
+            InlineKeyboardButton("👥 Invite Friends", callback_data="referral_main"),
+        ],
     ]
 
     if SUPPORT_CHAT:
@@ -129,6 +133,10 @@ async def start_private(client, message: Message, _):
             from XbirrBot.plugins.games.number_guess import handle_ng_invite_start
 
             return await handle_ng_invite_start(client, message, param)
+        if param.startswith("ref_"):
+            from XbirrBot.plugins.referral.referral import handle_referral_start
+
+            await handle_referral_start(client, message, param[4:])
 
     bot_username = (await client.get_me()).username
     user_id = message.from_user.id
