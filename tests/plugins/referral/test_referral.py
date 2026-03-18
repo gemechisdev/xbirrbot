@@ -200,7 +200,7 @@ def test_referral_reward_constant():
 
 
 def test_build_referral_home_keyboard_copy_text_button():
-    """Copy link button must use CopyTextButton with the full https:// referral link."""
+    """Copy link (CopyTextButton) and Share link must be on the same row, side by side."""
     from pyrogram.types import CopyTextButton, InlineKeyboardButton, InlineKeyboardMarkup
 
     mod = _load_referral_module()
@@ -208,19 +208,25 @@ def test_build_referral_home_keyboard_copy_text_button():
 
     assert isinstance(kb, InlineKeyboardMarkup)
 
-    all_buttons = [btn for row in kb.inline_keyboard for btn in row]
+    # Find the row that contains the Copy link button
+    copy_row = next(
+        (row for row in kb.inline_keyboard if any("Copy link" in b.text for b in row)),
+        None,
+    )
+    assert copy_row is not None, "'Copy link' button not found in any keyboard row"
 
-    # Copy link button must be present and use CopyTextButton
-    copy_btn = next((b for b in all_buttons if "Copy link" in b.text), None)
-    assert copy_btn is not None, "'Copy link' button not found in keyboard"
+    copy_btn = next(b for b in copy_row if "Copy link" in b.text)
+    share_btn = next((b for b in copy_row if "Share link" in b.text), None)
+
+    # Both buttons must be in the same row
+    assert share_btn is not None, "'Share link' button must be on the same row as 'Copy link'"
+
+    # Copy link must use CopyTextButton with the full https:// referral link
     assert copy_btn.copy_text is not None, "Copy link button must use CopyTextButton"
     assert isinstance(copy_btn.copy_text, CopyTextButton)
-    # CopyTextButton text must be the full https:// referral link
     assert copy_btn.copy_text.text == "https://t.me/xbirrbot?start=ref_99999"
 
-    # Share link URL button must also be present
-    share_btn = next((b for b in all_buttons if "Share link" in b.text), None)
-    assert share_btn is not None, "Share link button not found"
+    # Share link must be a URL button containing the user_id
     assert share_btn.url is not None
     assert "99999" in share_btn.url
 

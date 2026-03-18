@@ -38,8 +38,10 @@ def build_referral_home_keyboard(user_id: int) -> "InlineKeyboardMarkup":
     )
     return InlineKeyboardMarkup(
         [
-            [InlineKeyboardButton("📋 Copy link", copy_text=CopyTextButton(text=referral_link))],
-            [InlineKeyboardButton("📤 Share link", url=share_url)],
+            [
+                InlineKeyboardButton("📋 Copy link", copy_text=CopyTextButton(text=referral_link)),
+                InlineKeyboardButton("📤 Share link", url=share_url),
+            ],
             [InlineKeyboardButton("📊 My referral list", callback_data="referral_list")],
             [InlineKeyboardButton("🔙 Main menu", callback_data="start_back")],
         ]
