@@ -573,10 +573,39 @@ if app is not None:
             ),
         )
 
+    def _ng_balance_keyboard(action: str) -> InlineKeyboardMarkup:
+        return InlineKeyboardMarkup(
+            [
+                [
+                    InlineKeyboardButton(
+                        f"💵 ETB Balance ({NG_ENTRY_FEE:.0f} ETB)",
+                        callback_data=f"ng_{action}:etb",
+                    )
+                ],
+                [
+                    InlineKeyboardButton(
+                        f"🪙 XCoin Balance ({NG_XCOIN_ENTRY_FEE:.0f} 🪙)",
+                        callback_data=f"ng_{action}:xcoin",
+                    )
+                ],
+                [InlineKeyboardButton("🔙 Back", callback_data="numguess_main")],
+            ]
+        )
+
     @app.on_callback_query(filters.regex("^ng_random$"))
     async def ng_random_callback(client, callback_query: CallbackQuery):
+        await callback_query.answer()
+        await callback_query.edit_message_text(
+            "🔢 <b>Number Guess — Random Opponent</b>\n\n"
+            "Choose which balance to use for the entry fee:",
+            reply_markup=_ng_balance_keyboard("random"),
+        )
+
+    @app.on_callback_query(filters.regex("^ng_random:(etb|xcoin)$"))
+    async def ng_random_pay_callback(client, callback_query: CallbackQuery):
+        use_xcoin = callback_query.data.endswith(":xcoin")
         user = callback_query.from_user
-        result = await join_ng_queue(user.id, user.first_name)
+        result = await join_ng_queue(user.id, user.first_name, use_xcoin=use_xcoin)
 
         if result["status"] == "failed":
             await callback_query.answer(result["reason"], show_alert=True)
@@ -632,8 +661,18 @@ if app is not None:
 
     @app.on_callback_query(filters.regex("^ng_invite$"))
     async def ng_invite_callback(client, callback_query: CallbackQuery):
+        await callback_query.answer()
+        await callback_query.edit_message_text(
+            "🔢 <b>Number Guess — Invite a Friend</b>\n\n"
+            "Choose which balance to use for the entry fee:",
+            reply_markup=_ng_balance_keyboard("invite"),
+        )
+
+    @app.on_callback_query(filters.regex("^ng_invite:(etb|xcoin)$"))
+    async def ng_invite_pay_callback(client, callback_query: CallbackQuery):
+        use_xcoin = callback_query.data.endswith(":xcoin")
         user = callback_query.from_user
-        result = await create_ng_invite(user.id, user.first_name)
+        result = await create_ng_invite(user.id, user.first_name, use_xcoin=use_xcoin)
 
         if result["status"] == "failed":
             await callback_query.answer(result["reason"], show_alert=True)
@@ -647,7 +686,7 @@ if app is not None:
         await callback_query.edit_message_text(
             f"🔗 <b>Invite a friend</b>\n\n"
             f"Share this link with your friend:\n{invite_link}\n\n"
-            f"<i>{NG_ENTRY_FEE:.0f} ETB has been reserved. "
+            "<i>Entry fee has been reserved. "
             "Refunded if invite is cancelled.</i>",
             reply_markup=InlineKeyboardMarkup(
                 [
@@ -671,9 +710,9 @@ if app is not None:
             await callback_query.answer(result["reason"], show_alert=True)
             return
 
-        await callback_query.answer("Left queue. 5 ETB refunded.")
+        await callback_query.answer("Left queue. Entry fee refunded.")
         await callback_query.edit_message_text(
-            f"✅ You left the queue. {NG_ENTRY_FEE:.0f} ETB has been refunded.",
+            "✅ You left the queue. Your entry fee has been refunded.",
             reply_markup=InlineKeyboardMarkup(
                 [[InlineKeyboardButton("🔙 Number Guess", callback_data="numguess_main")]]
             ),
@@ -689,9 +728,9 @@ if app is not None:
             await callback_query.answer(result["reason"], show_alert=True)
             return
 
-        await callback_query.answer("Invite cancelled. 5 ETB refunded.")
+        await callback_query.answer("Invite cancelled. Entry fee refunded.")
         await callback_query.edit_message_text(
-            f"✅ Invite cancelled. {NG_ENTRY_FEE:.0f} ETB has been refunded.",
+            "✅ Invite cancelled. Your entry fee has been refunded.",
             reply_markup=InlineKeyboardMarkup(
                 [[InlineKeyboardButton("🔙 Number Guess", callback_data="numguess_main")]]
             ),

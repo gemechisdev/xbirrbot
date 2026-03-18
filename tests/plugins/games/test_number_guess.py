@@ -858,11 +858,11 @@ def test_timeout_task_on_single_forfeit_player_b():
 
 
 def test_timeout_task_create_task_in_ng_random_callback():
-    """Verify asyncio.create_task is called in ng_random_callback when a match is made."""
+    """Verify asyncio.create_task is called in ng_random_pay_callback when a match is made."""
     module = ast.parse(NG_PATH.read_text())
     found = False
     for node in ast.walk(module):
-        if not isinstance(node, ast.AsyncFunctionDef) or node.name != "ng_random_callback":
+        if not isinstance(node, ast.AsyncFunctionDef) or node.name != "ng_random_pay_callback":
             continue
         for child in ast.walk(node):
             if isinstance(child, ast.Call):
@@ -877,7 +877,7 @@ def test_timeout_task_create_task_in_ng_random_callback():
                     found = True
                     break
         break
-    assert found, "asyncio.create_task must be called in ng_random_callback to start the timeout task"
+    assert found, "asyncio.create_task must be called in ng_random_pay_callback to start the timeout task"
 
 
 def test_timeout_task_create_task_in_handle_ng_invite_start():
