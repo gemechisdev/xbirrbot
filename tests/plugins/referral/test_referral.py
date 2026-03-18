@@ -74,7 +74,7 @@ def test_get_referral_home_text_contains_stats():
         )
     )
 
-    assert "t.me/xbirrbot?start=ref_12345" in text
+    assert "https://t.me/xbirrbot?start=ref_12345" in text
     assert "Total referred:    5" in text
     assert "Successful (paid): 3" in text
     assert "Pending:           2" in text
@@ -197,3 +197,48 @@ def test_handle_referral_start_valid_id():
 def test_referral_reward_constant():
     mod = _load_referral_module()
     assert mod.XCOIN_REFERRAL_REWARD == 5
+
+
+def test_build_referral_home_keyboard_no_copy_text_button():
+    """Keyboard must not rely on CopyTextButton; Share link button must be present."""
+    from pyrogram.types import InlineKeyboardButton, InlineKeyboardMarkup
+
+    mod = _load_referral_module()
+    kb = mod.build_referral_home_keyboard(99999)
+
+    assert isinstance(kb, InlineKeyboardMarkup)
+
+    all_buttons = [btn for row in kb.inline_keyboard for btn in row]
+
+    # No button should use copy_text (CopyTextButton) - that caused silent failures
+    for btn in all_buttons:
+        assert btn.copy_text is None, f"CopyTextButton still present on button '{btn.text}'"
+
+    # Share link URL button must be present and use a URL
+    share_btn = next((b for b in all_buttons if "Share link" in b.text), None)
+    assert share_btn is not None, "Share link button not found"
+    assert share_btn.url is not None
+
+    # Referral link in the URL should contain the user_id
+    assert "99999" in share_btn.url
+
+
+def test_build_referral_home_keyboard_link_uses_https():
+    """Referral link in text must use https:// prefix for auto-linking in Telegram."""
+    mod = _load_referral_module()
+
+    async def stats_fn(user_id):
+        return {"total": 0, "successful": 0, "pending": 0}
+
+    async def top_fn(limit=1):
+        return []
+
+    text = asyncio.run(
+        mod.get_referral_home_text(
+            user_id=777,
+            get_referral_stats_fn=stats_fn,
+            get_top_referrers_fn=top_fn,
+        )
+    )
+
+    assert "https://t.me/xbirrbot?start=ref_777" in text
