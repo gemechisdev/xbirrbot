@@ -497,10 +497,39 @@ if app is not None:
             ),
         )
 
+    def _xo_balance_keyboard(action: str) -> InlineKeyboardMarkup:
+        return InlineKeyboardMarkup(
+            [
+                [
+                    InlineKeyboardButton(
+                        f"💵 ETB Balance ({XO_ENTRY_FEE:.0f} ETB)",
+                        callback_data=f"xo_{action}:etb",
+                    )
+                ],
+                [
+                    InlineKeyboardButton(
+                        f"🪙 XCoin Balance ({XO_XCOIN_ENTRY_FEE:.0f} 🪙)",
+                        callback_data=f"xo_{action}:xcoin",
+                    )
+                ],
+                [InlineKeyboardButton("🔙 Back", callback_data="xo_main")],
+            ]
+        )
+
     @app.on_callback_query(filters.regex("^xo_random$"))
     async def xo_random_callback(client, callback_query: CallbackQuery):
+        await callback_query.answer()
+        await callback_query.edit_message_text(
+            "❌⭕ <b>XO — Random Match</b>\n\n"
+            "Choose which balance to use for the entry fee:",
+            reply_markup=_xo_balance_keyboard("random"),
+        )
+
+    @app.on_callback_query(filters.regex("^xo_random:(etb|xcoin)$"))
+    async def xo_random_pay_callback(client, callback_query: CallbackQuery):
+        use_xcoin = callback_query.data.endswith(":xcoin")
         user = callback_query.from_user
-        result = await join_xo_queue(user.id, user.first_name)
+        result = await join_xo_queue(user.id, user.first_name, use_xcoin=use_xcoin)
 
         if result["status"] == "failed":
             await callback_query.answer(result["reason"], show_alert=True)
@@ -542,8 +571,18 @@ if app is not None:
 
     @app.on_callback_query(filters.regex("^xo_invite$"))
     async def xo_invite_callback(client, callback_query: CallbackQuery):
+        await callback_query.answer()
+        await callback_query.edit_message_text(
+            "❌⭕ <b>XO — Invite a Friend</b>\n\n"
+            "Choose which balance to use for the entry fee:",
+            reply_markup=_xo_balance_keyboard("invite"),
+        )
+
+    @app.on_callback_query(filters.regex("^xo_invite:(etb|xcoin)$"))
+    async def xo_invite_pay_callback(client, callback_query: CallbackQuery):
+        use_xcoin = callback_query.data.endswith(":xcoin")
         user = callback_query.from_user
-        result = await create_xo_invite(user.id, user.first_name)
+        result = await create_xo_invite(user.id, user.first_name, use_xcoin=use_xcoin)
 
         if result["status"] == "failed":
             await callback_query.answer(result["reason"], show_alert=True)
@@ -580,9 +619,9 @@ if app is not None:
             await callback_query.answer(result["reason"], show_alert=True)
             return
 
-        await callback_query.answer("Left queue. 5 ETB refunded.")
+        await callback_query.answer("Left queue. Entry fee refunded.")
         await callback_query.edit_message_text(
-            f"✅ You left the queue. {XO_ENTRY_FEE:.0f} ETB has been refunded.",
+            "✅ You left the queue. Your entry fee has been refunded.",
             reply_markup=InlineKeyboardMarkup(
                 [[InlineKeyboardButton("🔙 XO menu", callback_data="xo_main")]]
             ),
@@ -598,9 +637,9 @@ if app is not None:
             await callback_query.answer(result["reason"], show_alert=True)
             return
 
-        await callback_query.answer("Invite cancelled. 5 ETB refunded.")
+        await callback_query.answer("Invite cancelled. Entry fee refunded.")
         await callback_query.edit_message_text(
-            f"✅ Invite cancelled. {XO_ENTRY_FEE:.0f} ETB has been refunded.",
+            "✅ Invite cancelled. Your entry fee has been refunded.",
             reply_markup=InlineKeyboardMarkup(
                 [[InlineKeyboardButton("🔙 XO menu", callback_data="xo_main")]]
             ),

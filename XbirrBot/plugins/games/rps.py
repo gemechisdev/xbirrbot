@@ -533,10 +533,39 @@ if app is not None:
             ),
         )
 
+    def _rps_balance_keyboard(action: str) -> InlineKeyboardMarkup:
+        return InlineKeyboardMarkup(
+            [
+                [
+                    InlineKeyboardButton(
+                        f"💵 ETB Balance ({RPS_ENTRY_FEE:.0f} ETB)",
+                        callback_data=f"rps_{action}:etb",
+                    )
+                ],
+                [
+                    InlineKeyboardButton(
+                        f"🪙 XCoin Balance ({RPS_XCOIN_ENTRY_FEE:.0f} 🪙)",
+                        callback_data=f"rps_{action}:xcoin",
+                    )
+                ],
+                [InlineKeyboardButton("🔙 Back", callback_data="rps_main")],
+            ]
+        )
+
     @app.on_callback_query(filters.regex("^rps_random$"))
     async def rps_random_callback(client, callback_query: CallbackQuery):
+        await callback_query.answer()
+        await callback_query.edit_message_text(
+            "✂️ <b>RPS — Random Opponent</b>\n\n"
+            "Choose which balance to use for the entry fee:",
+            reply_markup=_rps_balance_keyboard("random"),
+        )
+
+    @app.on_callback_query(filters.regex("^rps_random:(etb|xcoin)$"))
+    async def rps_random_pay_callback(client, callback_query: CallbackQuery):
+        use_xcoin = callback_query.data.endswith(":xcoin")
         user = callback_query.from_user
-        result = await join_rps_queue(user.id, user.first_name)
+        result = await join_rps_queue(user.id, user.first_name, use_xcoin=use_xcoin)
 
         if result["status"] == "failed":
             await callback_query.answer(result["reason"], show_alert=True)
@@ -557,11 +586,6 @@ if app is not None:
                 game["player_b"]["user_id"]
                 if user.id == game["player_a"]["user_id"]
                 else game["player_a"]["user_id"]
-            )
-            opp_name = (
-                game["player_b"]["name"]
-                if user.id == game["player_a"]["user_id"]
-                else game["player_a"]["name"]
             )
             opp_msg = (
                 f"✂️ <b>RPS Match vs {user.first_name}</b>\n\n"
@@ -586,8 +610,18 @@ if app is not None:
 
     @app.on_callback_query(filters.regex("^rps_invite$"))
     async def rps_invite_callback(client, callback_query: CallbackQuery):
+        await callback_query.answer()
+        await callback_query.edit_message_text(
+            "✂️ <b>RPS — Invite a Friend</b>\n\n"
+            "Choose which balance to use for the entry fee:",
+            reply_markup=_rps_balance_keyboard("invite"),
+        )
+
+    @app.on_callback_query(filters.regex("^rps_invite:(etb|xcoin)$"))
+    async def rps_invite_pay_callback(client, callback_query: CallbackQuery):
+        use_xcoin = callback_query.data.endswith(":xcoin")
         user = callback_query.from_user
-        result = await create_rps_invite(user.id, user.first_name)
+        result = await create_rps_invite(user.id, user.first_name, use_xcoin=use_xcoin)
 
         if result["status"] == "failed":
             await callback_query.answer(result["reason"], show_alert=True)
@@ -624,9 +658,9 @@ if app is not None:
             await callback_query.answer(result["reason"], show_alert=True)
             return
 
-        await callback_query.answer("Left queue. 5 ETB refunded.")
+        await callback_query.answer("Left queue. Entry fee refunded.")
         await callback_query.edit_message_text(
-            f"✅ You left the queue. {RPS_ENTRY_FEE:.0f} ETB has been refunded.",
+            "✅ You left the queue. Your entry fee has been refunded.",
             reply_markup=InlineKeyboardMarkup(
                 [[InlineKeyboardButton("🔙 RPS menu", callback_data="rps_main")]]
             ),
@@ -642,9 +676,9 @@ if app is not None:
             await callback_query.answer(result["reason"], show_alert=True)
             return
 
-        await callback_query.answer("Invite cancelled. 5 ETB refunded.")
+        await callback_query.answer("Invite cancelled. Entry fee refunded.")
         await callback_query.edit_message_text(
-            f"✅ Invite cancelled. {RPS_ENTRY_FEE:.0f} ETB has been refunded.",
+            "✅ Invite cancelled. Your entry fee has been refunded.",
             reply_markup=InlineKeyboardMarkup(
                 [[InlineKeyboardButton("🔙 RPS menu", callback_data="rps_main")]]
             ),
