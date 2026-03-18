@@ -7,17 +7,19 @@ from pyrogram.types import (
 )
 
 from XbirrBot import app
-from XbirrBot.utils.decorators.language import LanguageStart, languageCB
-from strings import get_string
-from XbirrBot.utils.database import get_lang
+from XbirrBot.plugins.bot.start_helpers import get_cached_bot_username
+from XbirrBot.utils.decorators.language import LanguageStart, language, languageCB
 
 
-# ── Help category keys mapped to localization string keys ─────────────────
+# ── Help category definitions ────────────────────────────────────────────────
+# Each entry maps a short slug to a human-readable button title and an en.yml key.
 HELP_CATEGORIES = {
-    "general": {"title": "📌 General", "key": "help_1"},
-    "sudo": {"title": "🔐 Sudo", "key": "help_2"},
+    "general":  {"title": "📌 General",  "key": "help_1"},
+    "sudo":     {"title": "🔐 Sudo",     "key": "help_2"},
     "settings": {"title": "⚙️ Settings", "key": "help_3"},
-    "about": {"title": "ℹ️ About", "key": "help_4"},
+    "about":    {"title": "ℹ️ About",    "key": "help_4"},
+    "wallet":   {"title": "💰 Wallet",   "key": "help_5"},
+    "games":    {"title": "🎲 Games",    "key": "help_6"},
 }
 
 
@@ -44,6 +46,16 @@ def _help_menu_keyboard() -> InlineKeyboardMarkup:
                     callback_data="help_cat_about",
                 ),
             ],
+            [
+                InlineKeyboardButton(
+                    HELP_CATEGORIES["wallet"]["title"],
+                    callback_data="help_cat_wallet",
+                ),
+                InlineKeyboardButton(
+                    HELP_CATEGORIES["games"]["title"],
+                    callback_data="help_cat_games",
+                ),
+            ],
             [InlineKeyboardButton("🔙 Back", callback_data="start_back")],
         ]
     )
@@ -57,42 +69,39 @@ def _back_to_help_keyboard() -> InlineKeyboardMarkup:
 
 @app.on_message(filters.command("help") & filters.private)
 @LanguageStart
-async def help_private(client, message: Message, _=None):
+async def help_private(client, message: Message, _):
     await message.reply_text(
-        f"📚 <b>{app.mention} — Help Menu</b>\n\n"
-        "Choose a category below to get started.",
+        _["help_menu_title"].format(app.mention),
         reply_markup=_help_menu_keyboard(),
     )
 
 
 @app.on_message(filters.command("help") & filters.group)
-async def help_group(client, message: Message):
-    bot_me = await client.get_me()
+@language
+async def help_group(client, message: Message, _):
+    bot_username = await get_cached_bot_username(client)
     keyboard = InlineKeyboardMarkup(
         [
             [
                 InlineKeyboardButton(
                     "📚 Open Help in PM",
-                    url=f"https://t.me/{bot_me.username}?start=help",
+                    url=f"https://t.me/{bot_username}?start=help",
                 )
             ]
         ]
     )
-    await message.reply_text(
-        "Tap below to see the help menu in private chat.",
-        reply_markup=keyboard,
-    )
+    await message.reply_text(_["help_group_msg"], reply_markup=keyboard)
 
 
 @app.on_callback_query(filters.regex("help_menu"))
-async def help_menu_callback(client, callback_query: CallbackQuery):
+@languageCB
+async def help_menu_callback(client, callback_query: CallbackQuery, _):
     try:
         await callback_query.answer()
     except Exception:
         pass
     await callback_query.edit_message_text(
-        f"📚 <b>{app.mention} — Help Menu</b>\n\n"
-        "Choose a category below to get started.",
+        _["help_menu_title"].format(app.mention),
         reply_markup=_help_menu_keyboard(),
     )
 
@@ -107,7 +116,7 @@ async def help_category_callback(client, callback_query: CallbackQuery, _):
         await callback_query.answer("Category not found.", show_alert=True)
         return
 
-    text = _.get(info["key"], "Help text not available.")
+    text = _.get(info["key"], _["help_not_found"])
 
     try:
         await callback_query.answer()

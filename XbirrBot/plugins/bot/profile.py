@@ -9,15 +9,13 @@ from XbirrBot.plugins.bot.profile_helpers import (
     format_profile_text,
     validate_payment_value,
 )
+from XbirrBot.plugins.state_registry import PROFILE_EDIT_STATE
 from XbirrBot.utils.database import (
     get_user_profile,
     get_user_transactions,
     update_user_identity,
     update_user_payment_method,
 )
-
-
-PROFILE_EDIT_STATE = {}
 
 
 def _profile_keyboard(profile: dict) -> InlineKeyboardMarkup:

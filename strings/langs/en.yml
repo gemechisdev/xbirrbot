@@ -9,6 +9,8 @@ help_1: "📊 <b><u>General Commands</u></b>\n\n/start — Start the bot\n/help 
 help_2: "🔐 <b><u>Sudo Commands</u></b>\n\n/broadcast — Broadcast a message\n/send — Send message to a chat\n/react — React to a message\n/blacklistchat — Blacklist a chat\n/whitelistchat — Whitelist a chat\n/blacklistedchat — List blacklisted chats\n/block — Block a user\n/unblock — Unblock a user\n/blockedusers — List blocked users\n/logs — Get bot logs\n/logger — Toggle logging\n/maintenance — Toggle maintenance mode\n/restart — Restart the bot\n/concurrent — Task stats\n/sudolist — List sudo users\n/addsudo — Add a sudo user\n/delsudo — Remove a sudo user"
 help_3: "⚙️ <b><u>Settings</u></b>\n\n/language — Change bot language\n/settings — Open settings panel"
 help_4: "ℹ️ <b><u>About</u></b>\n\n/alive — Check if bot is online\n/stats — View bot statistics\n/concurrent — Concurrent task stats"
+help_5: "💰 <b><u>Wallet Commands</u></b>\n\n/wallet — Open your wallet\n/deposit — Deposit ETB\n/withdraw — Withdraw ETB\n/balance — Check ETB & XCoin balance"
+help_6: "🎲 <b><u>Games Commands</u></b>\n\n/games — Browse available games\n/lottery — Join a lottery pool\n/xo — Play Tic-Tac-Toe (5 ETB)\n/rps — Play Rock-Paper-Scissors (5 ETB)\n/numberguess — Play Number Guess (5 ETB)"
 
 # ─── Ping ────────────────────────────────────────────────────
 ping_1: "🏓 <b>Pong!</b>\n\n<b>Response time:</b> <code>{0}ms</code>"

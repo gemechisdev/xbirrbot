@@ -20,8 +20,28 @@ is_valid_cbe_account_number = start_helpers.is_valid_cbe_account_number
 is_valid_telebirr_number = start_helpers.is_valid_telebirr_number
 
 
+# i18n dict using the exact values from strings/langs/en.yml so tests
+# accurately reflect what users will see.
+_STRINGS = {
+    "start_new": (
+        "🎉 <b>Welcome to xbirr!</b>\n"
+        "ወደ xbirr እንኳን ደህና መጡ!\n\n"
+        "💸 Pay via Telebirr or CBE\n"
+        "🎲 Play games or join lottery\n"
+        "🏆 Win real birr or collect XCoins\n\n"
+        "💡 Linking your Telebirr/CBE payout method is optional — you can skip now and add it later in Profile."
+    ),
+    "start_return": (
+        "👋 <b>Welcome back, {0}!</b>\n\n"
+        "🎯 Ready for your next xbirr round?\n"
+        "Use /help for commands and tips from {1}."
+    ),
+}
+
+
 def test_build_start_text_for_new_user_mentions_optional_payout_setup():
     text = build_start_text(
+        _STRINGS,
         is_new_user=True,
         user_name="Abel",
         bot_mention="@xbirrbot",
@@ -34,6 +54,7 @@ def test_build_start_text_for_new_user_mentions_optional_payout_setup():
 
 def test_build_start_text_for_returning_user_mentions_xbirr_round():
     text = build_start_text(
+        _STRINGS,
         is_new_user=False,
         user_name="Abel",
         bot_mention="@xbirrbot",
