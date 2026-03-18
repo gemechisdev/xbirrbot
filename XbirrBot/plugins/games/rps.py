@@ -30,6 +30,7 @@ except (ImportError, ModuleNotFoundError):
 # ---------------------------------------------------------------------------
 
 RPS_ENTRY_FEE = 5.0
+RPS_XCOIN_ENTRY_FEE = 15.0  # 1 ETB = 3 XCoins → 5 ETB = 15 XCoins
 RPS_WIN_PRIZE_RANDOM = 9.0
 RPS_WIN_PRIZE_FRIEND = 8.0
 RPS_WIN_PRIZE_XCOIN = 10.0
@@ -112,6 +113,7 @@ async def join_rps_queue(
     get_profile_fn=get_user_profile,
     adjust_balance_fn=adjust_user_balances,
     add_transaction_fn=add_user_transaction,
+    use_xcoin: bool = False,
 ) -> dict:
     queue = state.setdefault("queue", [])
 
@@ -119,13 +121,18 @@ async def join_rps_queue(
         return {"status": "failed", "reason": "You are already in the queue."}
 
     profile = await get_profile_fn(user_id)
-    if float(profile.get("etb_balance", 0)) < RPS_ENTRY_FEE:
-        return {"status": "failed", "reason": "Insufficient ETB balance."}
+    if use_xcoin:
+        if float(profile.get("xcoin_balance", 0)) < RPS_XCOIN_ENTRY_FEE:
+            return {"status": "failed", "reason": "Insufficient XCoin balance."}
+        await adjust_balance_fn(user_id, xcoin_delta=-RPS_XCOIN_ENTRY_FEE)
+        await add_transaction_fn(user_id, "RPS entry fee (random)", RPS_XCOIN_ENTRY_FEE, "XCoin", "completed")
+    else:
+        if float(profile.get("etb_balance", 0)) < RPS_ENTRY_FEE:
+            return {"status": "failed", "reason": "Insufficient ETB balance."}
+        await adjust_balance_fn(user_id, etb_delta=-RPS_ENTRY_FEE)
+        await add_transaction_fn(user_id, "RPS entry fee (random)", RPS_ENTRY_FEE, "ETB", "completed")
 
-    await adjust_balance_fn(user_id, etb_delta=-RPS_ENTRY_FEE)
-    await add_transaction_fn(user_id, "RPS entry fee (random)", RPS_ENTRY_FEE, "ETB", "completed")
-
-    queue.append({"user_id": user_id, "name": name, "timestamp": time.time()})
+    queue.append({"user_id": user_id, "name": name, "timestamp": time.time(), "use_xcoin": use_xcoin})
 
     if len(queue) >= 2:
         game = _match_from_queue(state)
@@ -167,8 +174,12 @@ async def leave_rps_queue(
         return {"status": "failed", "reason": "You are not in the queue."}
 
     queue.remove(entry)
-    await adjust_balance_fn(user_id, etb_delta=+RPS_ENTRY_FEE)
-    await add_transaction_fn(user_id, "RPS queue refund", RPS_ENTRY_FEE, "ETB", "completed")
+    if entry.get("use_xcoin", False):
+        await adjust_balance_fn(user_id, xcoin_delta=+RPS_XCOIN_ENTRY_FEE)
+        await add_transaction_fn(user_id, "RPS queue refund", RPS_XCOIN_ENTRY_FEE, "XCoin", "completed")
+    else:
+        await adjust_balance_fn(user_id, etb_delta=+RPS_ENTRY_FEE)
+        await add_transaction_fn(user_id, "RPS queue refund", RPS_ENTRY_FEE, "ETB", "completed")
     return {"status": "refunded"}
 
 
@@ -179,13 +190,19 @@ async def create_rps_invite(
     get_profile_fn=get_user_profile,
     adjust_balance_fn=adjust_user_balances,
     add_transaction_fn=add_user_transaction,
+    use_xcoin: bool = False,
 ) -> dict:
     profile = await get_profile_fn(user_id)
-    if float(profile.get("etb_balance", 0)) < RPS_ENTRY_FEE:
-        return {"status": "failed", "reason": "Insufficient ETB balance."}
-
-    await adjust_balance_fn(user_id, etb_delta=-RPS_ENTRY_FEE)
-    await add_transaction_fn(user_id, "RPS entry fee (invite)", RPS_ENTRY_FEE, "ETB", "completed")
+    if use_xcoin:
+        if float(profile.get("xcoin_balance", 0)) < RPS_XCOIN_ENTRY_FEE:
+            return {"status": "failed", "reason": "Insufficient XCoin balance."}
+        await adjust_balance_fn(user_id, xcoin_delta=-RPS_XCOIN_ENTRY_FEE)
+        await add_transaction_fn(user_id, "RPS entry fee (invite)", RPS_XCOIN_ENTRY_FEE, "XCoin", "completed")
+    else:
+        if float(profile.get("etb_balance", 0)) < RPS_ENTRY_FEE:
+            return {"status": "failed", "reason": "Insufficient ETB balance."}
+        await adjust_balance_fn(user_id, etb_delta=-RPS_ENTRY_FEE)
+        await add_transaction_fn(user_id, "RPS entry fee (invite)", RPS_ENTRY_FEE, "ETB", "completed")
 
     token = "rps_" + secrets.token_hex(4)
     invite = {
@@ -194,6 +211,7 @@ async def create_rps_invite(
         "inviter_name": name,
         "timestamp": time.time(),
         "status": "pending",
+        "use_xcoin": use_xcoin,
     }
     state.setdefault("invites", {})[token] = invite
     return {"status": "success", "token": token}
@@ -207,6 +225,7 @@ async def accept_rps_invite(
     get_profile_fn=get_user_profile,
     adjust_balance_fn=adjust_user_balances,
     add_transaction_fn=add_user_transaction,
+    use_xcoin: bool = False,
 ) -> dict:
     invites = state.setdefault("invites", {})
     invite = invites.get(token)
@@ -226,11 +245,16 @@ async def accept_rps_invite(
         return {"status": "failed", "reason": "This game invite is no longer active."}
 
     profile = await get_profile_fn(friend_id)
-    if float(profile.get("etb_balance", 0)) < RPS_ENTRY_FEE:
-        return {"status": "failed", "reason": "Insufficient ETB balance."}
-
-    await adjust_balance_fn(friend_id, etb_delta=-RPS_ENTRY_FEE)
-    await add_transaction_fn(friend_id, "RPS entry fee (invite)", RPS_ENTRY_FEE, "ETB", "completed")
+    if use_xcoin:
+        if float(profile.get("xcoin_balance", 0)) < RPS_XCOIN_ENTRY_FEE:
+            return {"status": "failed", "reason": "Insufficient XCoin balance."}
+        await adjust_balance_fn(friend_id, xcoin_delta=-RPS_XCOIN_ENTRY_FEE)
+        await add_transaction_fn(friend_id, "RPS entry fee (invite)", RPS_XCOIN_ENTRY_FEE, "XCoin", "completed")
+    else:
+        if float(profile.get("etb_balance", 0)) < RPS_ENTRY_FEE:
+            return {"status": "failed", "reason": "Insufficient ETB balance."}
+        await adjust_balance_fn(friend_id, etb_delta=-RPS_ENTRY_FEE)
+        await add_transaction_fn(friend_id, "RPS entry fee (invite)", RPS_ENTRY_FEE, "ETB", "completed")
 
     inviter = {"user_id": invite["inviter_id"], "name": invite["inviter_name"]}
     friend = {"user_id": friend_id, "name": friend_name}
@@ -266,8 +290,12 @@ async def cancel_rps_invite(
         return {"status": "failed", "reason": "Invite not found or cannot be cancelled."}
 
     invite["status"] = "cancelled"
-    await adjust_balance_fn(user_id, etb_delta=+RPS_ENTRY_FEE)
-    await add_transaction_fn(user_id, "RPS invite cancelled (refund)", RPS_ENTRY_FEE, "ETB", "completed")
+    if invite.get("use_xcoin", False):
+        await adjust_balance_fn(user_id, xcoin_delta=+RPS_XCOIN_ENTRY_FEE)
+        await add_transaction_fn(user_id, "RPS invite cancelled (refund)", RPS_XCOIN_ENTRY_FEE, "XCoin", "completed")
+    else:
+        await adjust_balance_fn(user_id, etb_delta=+RPS_ENTRY_FEE)
+        await add_transaction_fn(user_id, "RPS invite cancelled (refund)", RPS_ENTRY_FEE, "ETB", "completed")
     return {"status": "refunded"}
 
 
