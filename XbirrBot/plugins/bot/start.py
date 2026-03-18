@@ -288,7 +288,15 @@ async def onboarding_payout_input(client, message: Message):
 
 @app.on_callback_query(filters.regex("start_back"))
 async def start_back_callback(client, callback_query):
-    ONBOARDING_PAYOUT_STATE.pop(callback_query.from_user.id, None)
+    user_id = callback_query.from_user.id
+    ONBOARDING_PAYOUT_STATE.pop(user_id, None)
+
+    from XbirrBot.plugins.wallet.state import WALLET_FLOW_STATE
+    WALLET_FLOW_STATE.pop(user_id, None)
+
+    from XbirrBot.plugins.bot.profile import PROFILE_EDIT_STATE
+    PROFILE_EDIT_STATE.pop(user_id, None)
+
     bot_username = (await client.get_me()).username
     keyboard = build_main_keyboard(bot_username)
 

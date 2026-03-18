@@ -68,6 +68,24 @@ def test_start_back_callback_clears_onboarding_payout_state():
     )
 
 
+def test_start_back_callback_clears_wallet_flow_state():
+    """Navigating back to the main menu must clear any pending wallet deposit/withdraw state."""
+    func = _get_function_node(START_PY, "start_back_callback")
+    assert _has_dict_pop_call(func, "WALLET_FLOW_STATE"), (
+        "start_back_callback must call WALLET_FLOW_STATE.pop() "
+        "so a pending deposit or withdrawal input is cancelled when the user goes to the main menu."
+    )
+
+
+def test_start_back_callback_clears_profile_edit_state():
+    """Navigating back to the main menu must clear any pending profile edit state."""
+    func = _get_function_node(START_PY, "start_back_callback")
+    assert _has_dict_pop_call(func, "PROFILE_EDIT_STATE"), (
+        "start_back_callback must call PROFILE_EDIT_STATE.pop() "
+        "so a pending Telebirr/CBE edit is cancelled when the user goes to the main menu."
+    )
+
+
 # ── profile_edit_input ───────────────────────────────────────────────────────
 
 def test_profile_edit_input_exits_on_slash_command():
