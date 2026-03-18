@@ -156,6 +156,14 @@ async def handle_referral_start(client, message, referrer_id_str: str) -> None:
 
 if app is not None:
 
+    @app.on_message(filters.command(["invite", "refer", "referral"]) & filters.private)
+    async def referral_command(client, message):
+        user_id = message.from_user.id
+        await update_streak_activity(user_id)
+        text = await get_referral_home_text(user_id)
+        keyboard = build_referral_home_keyboard(user_id)
+        await message.reply_text(text, reply_markup=keyboard)
+
     @app.on_callback_query(filters.regex("^referral_main$"))
     async def referral_main_callback(client, callback_query):
         user_id = callback_query.from_user.id
