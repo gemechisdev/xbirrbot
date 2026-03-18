@@ -33,6 +33,7 @@ except (ImportError, ModuleNotFoundError):
 # ---------------------------------------------------------------------------
 
 NG_ENTRY_FEE = 5.0
+NG_XCOIN_ENTRY_FEE = 15.0  # 1 ETB = 3 XCoins → 5 ETB = 15 XCoins
 NG_WIN_PRIZE_RANDOM = 9.0
 NG_WIN_PRIZE_FRIEND = 8.0
 NG_WIN_PRIZE_XCOIN = 10.0
@@ -109,6 +110,7 @@ async def join_ng_queue(
     get_profile_fn=get_user_profile,
     adjust_balance_fn=adjust_user_balances,
     add_transaction_fn=add_user_transaction,
+    use_xcoin: bool = False,
 ) -> dict:
     queue = state.setdefault("queue", [])
 
@@ -116,15 +118,22 @@ async def join_ng_queue(
         return {"status": "failed", "reason": "You are already in the queue."}
 
     profile = await get_profile_fn(user_id)
-    if float(profile.get("etb_balance", 0)) < NG_ENTRY_FEE:
-        return {"status": "failed", "reason": "Insufficient ETB balance."}
+    if use_xcoin:
+        if float(profile.get("xcoin_balance", 0)) < NG_XCOIN_ENTRY_FEE:
+            return {"status": "failed", "reason": "Insufficient XCoin balance."}
+        await adjust_balance_fn(user_id, xcoin_delta=-NG_XCOIN_ENTRY_FEE)
+        await add_transaction_fn(
+            user_id, "Number Guess entry fee (random)", NG_XCOIN_ENTRY_FEE, "XCoin", "completed"
+        )
+    else:
+        if float(profile.get("etb_balance", 0)) < NG_ENTRY_FEE:
+            return {"status": "failed", "reason": "Insufficient ETB balance."}
+        await adjust_balance_fn(user_id, etb_delta=-NG_ENTRY_FEE)
+        await add_transaction_fn(
+            user_id, "Number Guess entry fee (random)", NG_ENTRY_FEE, "ETB", "completed"
+        )
 
-    await adjust_balance_fn(user_id, etb_delta=-NG_ENTRY_FEE)
-    await add_transaction_fn(
-        user_id, "Number Guess entry fee (random)", NG_ENTRY_FEE, "ETB", "completed"
-    )
-
-    queue.append({"user_id": user_id, "name": name, "timestamp": time.time()})
+    queue.append({"user_id": user_id, "name": name, "timestamp": time.time(), "use_xcoin": use_xcoin})
 
     if len(queue) >= 2:
         game = _match_from_queue(state)
@@ -167,10 +176,16 @@ async def leave_ng_queue(
         return {"status": "failed", "reason": "You are not in the queue."}
 
     queue.remove(entry)
-    await adjust_balance_fn(user_id, etb_delta=+NG_ENTRY_FEE)
-    await add_transaction_fn(
-        user_id, "Number Guess queue refund", NG_ENTRY_FEE, "ETB", "completed"
-    )
+    if entry.get("use_xcoin", False):
+        await adjust_balance_fn(user_id, xcoin_delta=+NG_XCOIN_ENTRY_FEE)
+        await add_transaction_fn(
+            user_id, "Number Guess queue refund", NG_XCOIN_ENTRY_FEE, "XCoin", "completed"
+        )
+    else:
+        await adjust_balance_fn(user_id, etb_delta=+NG_ENTRY_FEE)
+        await add_transaction_fn(
+            user_id, "Number Guess queue refund", NG_ENTRY_FEE, "ETB", "completed"
+        )
     return {"status": "refunded"}
 
 
@@ -181,15 +196,23 @@ async def create_ng_invite(
     get_profile_fn=get_user_profile,
     adjust_balance_fn=adjust_user_balances,
     add_transaction_fn=add_user_transaction,
+    use_xcoin: bool = False,
 ) -> dict:
     profile = await get_profile_fn(user_id)
-    if float(profile.get("etb_balance", 0)) < NG_ENTRY_FEE:
-        return {"status": "failed", "reason": "Insufficient ETB balance."}
-
-    await adjust_balance_fn(user_id, etb_delta=-NG_ENTRY_FEE)
-    await add_transaction_fn(
-        user_id, "Number Guess entry fee (invite)", NG_ENTRY_FEE, "ETB", "completed"
-    )
+    if use_xcoin:
+        if float(profile.get("xcoin_balance", 0)) < NG_XCOIN_ENTRY_FEE:
+            return {"status": "failed", "reason": "Insufficient XCoin balance."}
+        await adjust_balance_fn(user_id, xcoin_delta=-NG_XCOIN_ENTRY_FEE)
+        await add_transaction_fn(
+            user_id, "Number Guess entry fee (invite)", NG_XCOIN_ENTRY_FEE, "XCoin", "completed"
+        )
+    else:
+        if float(profile.get("etb_balance", 0)) < NG_ENTRY_FEE:
+            return {"status": "failed", "reason": "Insufficient ETB balance."}
+        await adjust_balance_fn(user_id, etb_delta=-NG_ENTRY_FEE)
+        await add_transaction_fn(
+            user_id, "Number Guess entry fee (invite)", NG_ENTRY_FEE, "ETB", "completed"
+        )
 
     token = "ng_" + secrets.token_hex(4)
     invite = {
@@ -198,6 +221,7 @@ async def create_ng_invite(
         "inviter_name": name,
         "timestamp": time.time(),
         "status": "pending",
+        "use_xcoin": use_xcoin,
     }
     state.setdefault("invites", {})[token] = invite
     return {"status": "success", "token": token}
@@ -211,6 +235,7 @@ async def accept_ng_invite(
     get_profile_fn=get_user_profile,
     adjust_balance_fn=adjust_user_balances,
     add_transaction_fn=add_user_transaction,
+    use_xcoin: bool = False,
 ) -> dict:
     invites = state.setdefault("invites", {})
     invite = invites.get(token)
@@ -230,13 +255,20 @@ async def accept_ng_invite(
         return {"status": "failed", "reason": "This game invite is no longer active."}
 
     profile = await get_profile_fn(friend_id)
-    if float(profile.get("etb_balance", 0)) < NG_ENTRY_FEE:
-        return {"status": "failed", "reason": "Insufficient ETB balance."}
-
-    await adjust_balance_fn(friend_id, etb_delta=-NG_ENTRY_FEE)
-    await add_transaction_fn(
-        friend_id, "Number Guess entry fee (invite)", NG_ENTRY_FEE, "ETB", "completed"
-    )
+    if use_xcoin:
+        if float(profile.get("xcoin_balance", 0)) < NG_XCOIN_ENTRY_FEE:
+            return {"status": "failed", "reason": "Insufficient XCoin balance."}
+        await adjust_balance_fn(friend_id, xcoin_delta=-NG_XCOIN_ENTRY_FEE)
+        await add_transaction_fn(
+            friend_id, "Number Guess entry fee (invite)", NG_XCOIN_ENTRY_FEE, "XCoin", "completed"
+        )
+    else:
+        if float(profile.get("etb_balance", 0)) < NG_ENTRY_FEE:
+            return {"status": "failed", "reason": "Insufficient ETB balance."}
+        await adjust_balance_fn(friend_id, etb_delta=-NG_ENTRY_FEE)
+        await add_transaction_fn(
+            friend_id, "Number Guess entry fee (invite)", NG_ENTRY_FEE, "ETB", "completed"
+        )
 
     game_id = "ng_" + secrets.token_hex(4)
     game = {
@@ -270,10 +302,16 @@ async def cancel_ng_invite(
         return {"status": "failed", "reason": "Invite not found or cannot be cancelled."}
 
     invite["status"] = "cancelled"
-    await adjust_balance_fn(user_id, etb_delta=+NG_ENTRY_FEE)
-    await add_transaction_fn(
-        user_id, "Number Guess invite cancelled (refund)", NG_ENTRY_FEE, "ETB", "completed"
-    )
+    if invite.get("use_xcoin", False):
+        await adjust_balance_fn(user_id, xcoin_delta=+NG_XCOIN_ENTRY_FEE)
+        await add_transaction_fn(
+            user_id, "Number Guess invite cancelled (refund)", NG_XCOIN_ENTRY_FEE, "XCoin", "completed"
+        )
+    else:
+        await adjust_balance_fn(user_id, etb_delta=+NG_ENTRY_FEE)
+        await add_transaction_fn(
+            user_id, "Number Guess invite cancelled (refund)", NG_ENTRY_FEE, "ETB", "completed"
+        )
     return {"status": "refunded"}
 
 
