@@ -1,4 +1,13 @@
+"""Broadcast plugin — send messages to all served chats and/or users.
+
+Supported flags (can be combined):
+  -pin      Pin the broadcast message silently.
+  -pinloud  Pin the broadcast message with notification.
+  -nobot    Skip broadcasting to chats (only broadcast to users if -user is set).
+  -user     Also broadcast to individual users in addition to chats.
+"""
 import asyncio
+import re
 
 from pyrogram import filters
 from pyrogram.errors import FloodWait
@@ -11,6 +20,8 @@ from XbirrBot.logging import LOGGER
 
 IS_BROADCASTING = False
 
+_FLAG_RE = re.compile(r"\s*-(?:pin(?:loud)?|nobot|user)\b")
+
 
 @app.on_message(filters.command("broadcast") & SUDOERS)
 @language
@@ -19,52 +30,48 @@ async def broadcast_message(client, message, _):
     if message.reply_to_message:
         x = message.reply_to_message.id
         y = message.chat.id
+        query = None
     else:
         if len(message.command) < 2:
             return await message.reply_text(_["broad_2"])
-        query = message.text.split(None, 1)[1]
-        if "-pin" in query:
-            query = query.replace("-pin", "")
-        if "-nobot" in query:
-            query = query.replace("-nobot", "")
-        if "-pinloud" in query:
-            query = query.replace("-pinloud", "")
-        if "-user" in query:
-            query = query.replace("-user", "")
-        if query == "":
+        raw = message.text.split(None, 1)[1]
+        query = _FLAG_RE.sub("", raw).strip()
+        if not query:
             return await message.reply_text(_["broad_8"])
+        x = y = None
+
+    skip_chats = "-nobot" in message.text
+    send_users = "-user" in message.text
+
+    if skip_chats and not send_users:
+        return await message.reply_text(_["broad_8"])
 
     IS_BROADCASTING = True
     await message.reply_text(_["broad_1"])
 
-    if "-nobot" not in message.text:
+    if not skip_chats:
         sent = 0
         pin = 0
-        chats = []
-        schats = await get_served_chats()
-        for chat in schats:
-            chats.append(int(chat["chat_id"]))
-        for i in chats:
+        for chat in await get_served_chats():
+            chat_id = int(chat["chat_id"])
             try:
                 m = (
-                    await app.forward_messages(i, y, x)
+                    await app.forward_messages(chat_id, y, x)
                     if message.reply_to_message
-                    else await app.send_message(i, text=query)
+                    else await app.send_message(chat_id, text=query)
                 )
-                if "-pin" in message.text:
-                    try:
-                        await m.pin(disable_notification=True)
-                        pin += 1
-                    except Exception as e:
-                        LOGGER(__name__).error(f"Pin error: {e}")
-                        continue
-                elif "-pinloud" in message.text:
+                if "-pinloud" in message.text:
                     try:
                         await m.pin(disable_notification=False)
                         pin += 1
                     except Exception as e:
                         LOGGER(__name__).error(f"Pin error: {e}")
-                        continue
+                elif "-pin" in message.text:
+                    try:
+                        await m.pin(disable_notification=True)
+                        pin += 1
+                    except Exception as e:
+                        LOGGER(__name__).error(f"Pin error: {e}")
                 sent += 1
                 await asyncio.sleep(0.2)
             except FloodWait as fw:
@@ -74,24 +81,20 @@ async def broadcast_message(client, message, _):
                 await asyncio.sleep(flood_time)
             except Exception as e:
                 LOGGER(__name__).error(f"Broadcast error: {e}")
-                continue
         try:
             await message.reply_text(_["broad_3"].format(sent, pin))
         except Exception as e:
             LOGGER(__name__).error(f"Error: {e}")
 
-    if "-user" in message.text:
+    if send_users:
         susr = 0
-        served_users = []
-        susers = await get_served_users()
-        for user in susers:
-            served_users.append(int(user["user_id"]))
-        for i in served_users:
+        for user in await get_served_users():
+            user_id = int(user["user_id"])
             try:
                 (
-                    await app.forward_messages(i, y, x)
+                    await app.forward_messages(user_id, y, x)
                     if message.reply_to_message
-                    else await app.send_message(i, text=query)
+                    else await app.send_message(user_id, text=query)
                 )
                 susr += 1
                 await asyncio.sleep(0.2)

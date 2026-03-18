@@ -94,9 +94,6 @@ broad_1: "📢 Broadcasting started…"
 broad_2: "<b>Usage:</b>\n\n/broadcast [message or reply to a message]"
 broad_3: "✅ Broadcasted to {0} chats with {1} pins."
 broad_4: "✅ Broadcasted to {0} users."
-broad_5: "📢 Starting assistant broadcast…"
-broad_6: "➻ Assistant broadcast:\n\n"
-broad_7: "✅ Assistant {0} broadcasted in {1} chats."
 broad_8: "🤔 Give me something to broadcast!"
 
 # ─── Server / Restart / Logs ─────────────────────────────────
@@ -150,6 +147,16 @@ ask_1: "⚠️ AI API is not configured. Set <code>AI_API_TOKEN</code> to enable
 ask_2: "<b>Usage:</b> <code>/ask [your question]</code>"
 ask_3: "🤔 Thinking…"
 ask_4: "❌ Error: <code>{0}</code>"
+
+# ─── ID ──────────────────────────────────────────────────────
+id_1: "👤 <b>User:</b> {0}\n🆔 <b>User ID:</b> <code>{1}</code>"
+id_2: "👤 <b>Your ID:</b> <code>{0}</code>\n💬 <b>Chat ID:</b> <code>{1}</code>"
+id_3: "💬 <b>Chat ID:</b> <code>{0}</code>"
+
+# ─── Concurrent Stats ────────────────────────────────────────
+concurrent_stats_1: "⚡ <b>Concurrent Task Stats</b>\n\n<b>Active tasks:</b> <code>{0}</code>\n<b>Total commands processed:</b> <code>{1}</code>\n<b>Max concurrent:</b> <code>{2}</code>"
+concurrent_stats_2: "\n<b>Command breakdown:</b>\n"
+concurrent_stats_3: "  • <code>{0}</code>: {1}\n"
 
 # ─── Onboarding ──────────────────────────────────────────────
 onboard_1: "📲 <b>Set up your payout method</b>\n\nChoose your preferred method below.\nYou can add or change both later in 👤 Profile."

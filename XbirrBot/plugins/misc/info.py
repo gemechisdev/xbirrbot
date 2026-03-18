@@ -2,11 +2,13 @@ from pyrogram import filters
 from pyrogram.types import Message
 
 from XbirrBot import app
+from XbirrBot.utils.decorators.language import language
 from config import BANNED_USERS
 
 
-@app.on_message(filters.command(["info"]) & ~BANNED_USERS)
-async def info_cmd(client, message: Message):
+@app.on_message(filters.command("info") & ~BANNED_USERS)
+@language
+async def info_cmd(client, message: Message, _):
     reply = message.reply_to_message
     if reply and reply.from_user:
         user = reply.from_user
@@ -14,24 +16,22 @@ async def info_cmd(client, message: Message):
         try:
             user = await app.get_users(message.command[1])
         except Exception:
-            return await message.reply_text("❌ User not found.")
+            return await message.reply_text(_["info_9"])
     elif message.from_user:
         user = message.from_user
     else:
-        return await message.reply_text("Reply to a user or provide a user ID/username.")
+        return await message.reply_text(_["info_10"])
 
-    text = (
-        f"<b>ℹ️ User Info</b>\n\n"
-        f"<b>First name:</b> {user.first_name}\n"
-    )
+    text = _["info_1"]
+    text += _["info_2"].format(user.first_name)
     if user.last_name:
-        text += f"<b>Last name:</b> {user.last_name}\n"
-    text += f"<b>User ID:</b> <code>{user.id}</code>\n"
+        text += _["info_3"].format(user.last_name)
+    text += _["info_4"].format(user.id)
     if user.username:
-        text += f"<b>Username:</b> @{user.username}\n"
-    text += f"<b>User link:</b> <a href='tg://user?id={user.id}'>Link</a>\n"
+        text += _["info_5"].format(user.username)
+    text += _["info_6"].format(user.id)
     if user.is_bot:
-        text += "<b>Is bot:</b> Yes\n"
+        text += _["info_7"]
     if user.is_premium:
-        text += "<b>Premium:</b> Yes\n"
+        text += _["info_8"]
     await message.reply_text(text, disable_web_page_preview=True)
