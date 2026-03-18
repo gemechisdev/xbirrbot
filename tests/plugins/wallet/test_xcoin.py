@@ -45,6 +45,11 @@ def test_minimum_conversion_is_ten():
     assert xcoin.XCOIN_MIN_CONVERT == 10
 
 
+def test_etb_minimum_conversion_is_five():
+    xcoin = _load_xcoin_module()
+    assert xcoin.ETB_MIN_CONVERT == 5
+
+
 # ---------------------------------------------------------------------------
 # Conversion logic tests
 # ---------------------------------------------------------------------------
@@ -250,3 +255,181 @@ def test_convert_returns_updated_balances():
     )
     assert result["new_xcoin_balance"] == 60.0
     assert result["new_etb_balance"] == 15.0
+
+
+# ---------------------------------------------------------------------------
+# ETB → XCoin conversion tests
+# ---------------------------------------------------------------------------
+
+
+def test_convert_etb_below_minimum_rejected():
+    """Exactly 5 ETB (not > 5) must be rejected."""
+    xcoin = _load_xcoin_module()
+
+    async def get_profile(user_id):
+        return {"etb_balance": 100.0}
+
+    result = asyncio.run(
+        xcoin.convert_etb_to_xcoin(
+            user_id=1,
+            etb_amount=5.0,
+            get_profile_fn=get_profile,
+        )
+    )
+    assert result["status"] == "failed"
+    assert "Minimum" in result["reason"]
+
+
+def test_convert_etb_zero_rejected():
+    xcoin = _load_xcoin_module()
+
+    async def get_profile(user_id):
+        return {"etb_balance": 100.0}
+
+    result = asyncio.run(
+        xcoin.convert_etb_to_xcoin(
+            user_id=1,
+            etb_amount=0,
+            get_profile_fn=get_profile,
+        )
+    )
+    assert result["status"] == "failed"
+
+
+def test_convert_etb_insufficient_balance():
+    xcoin = _load_xcoin_module()
+
+    async def get_profile(user_id):
+        return {"etb_balance": 3.0}
+
+    result = asyncio.run(
+        xcoin.convert_etb_to_xcoin(
+            user_id=1,
+            etb_amount=10.0,
+            get_profile_fn=get_profile,
+        )
+    )
+    assert result["status"] == "failed"
+    assert "Insufficient" in result["reason"]
+
+
+def test_convert_etb_success_rate_correct():
+    """6 ETB at rate 3 should yield 18.00 XCoins."""
+    xcoin = _load_xcoin_module()
+    balance_state = {"etb_balance": 50.0, "xcoin_balance": 0.0}
+
+    async def get_profile(user_id):
+        return dict(balance_state)
+
+    async def adjust(user_id, etb_delta=0, xcoin_delta=0):
+        balance_state["etb_balance"] += etb_delta
+        balance_state["xcoin_balance"] += xcoin_delta
+        return dict(balance_state)
+
+    async def add_tx(*args, **kwargs):
+        pass
+
+    result = asyncio.run(
+        xcoin.convert_etb_to_xcoin(
+            user_id=1,
+            etb_amount=6.0,
+            get_profile_fn=get_profile,
+            adjust_balance_fn=adjust,
+            add_transaction_fn=add_tx,
+        )
+    )
+    assert result["status"] == "success"
+    assert result["etb_spent"] == 6.0
+    assert result["xcoin_received"] == 18.0
+    assert balance_state["etb_balance"] == 44.0
+    assert balance_state["xcoin_balance"] == 18.0
+
+
+def test_convert_etb_minimum_allowed_is_six():
+    """6 ETB (first value strictly > 5) must succeed."""
+    xcoin = _load_xcoin_module()
+    balance_state = {"etb_balance": 50.0, "xcoin_balance": 0.0}
+
+    async def get_profile(user_id):
+        return dict(balance_state)
+
+    async def adjust(user_id, etb_delta=0, xcoin_delta=0):
+        balance_state["etb_balance"] += etb_delta
+        balance_state["xcoin_balance"] += xcoin_delta
+        return dict(balance_state)
+
+    async def add_tx(*args, **kwargs):
+        pass
+
+    result = asyncio.run(
+        xcoin.convert_etb_to_xcoin(
+            user_id=1,
+            etb_amount=6.0,
+            get_profile_fn=get_profile,
+            adjust_balance_fn=adjust,
+            add_transaction_fn=add_tx,
+        )
+    )
+    assert result["status"] == "success"
+    assert result["etb_spent"] == 6.0
+    assert result["xcoin_received"] == round(6.0 * 3, 2)
+
+
+def test_convert_etb_records_transaction():
+    xcoin = _load_xcoin_module()
+    logged = []
+
+    async def get_profile(user_id):
+        return {"etb_balance": 60.0, "xcoin_balance": 0.0}
+
+    async def adjust(user_id, etb_delta=0, xcoin_delta=0):
+        return {"etb_balance": 60.0 + etb_delta, "xcoin_balance": xcoin_delta}
+
+    async def add_tx(user_id, action, amount, currency, status):
+        logged.append((user_id, action, amount, currency, status))
+
+    asyncio.run(
+        xcoin.convert_etb_to_xcoin(
+            user_id=7,
+            etb_amount=6.0,
+            get_profile_fn=get_profile,
+            adjust_balance_fn=adjust,
+            add_transaction_fn=add_tx,
+        )
+    )
+
+    assert len(logged) == 1
+    uid, action, amount, currency, status = logged[0]
+    assert uid == 7
+    assert "ETB" in action
+    assert currency == "XCoin"
+    assert status == "completed"
+    assert amount == 18.0
+
+
+def test_convert_etb_returns_updated_balances():
+    xcoin = _load_xcoin_module()
+    balance_state = {"etb_balance": 20.0, "xcoin_balance": 5.0}
+
+    async def get_profile(user_id):
+        return dict(balance_state)
+
+    async def adjust(user_id, etb_delta=0, xcoin_delta=0):
+        balance_state["etb_balance"] += etb_delta
+        balance_state["xcoin_balance"] += xcoin_delta
+        return dict(balance_state)
+
+    async def add_tx(*a, **k):
+        pass
+
+    result = asyncio.run(
+        xcoin.convert_etb_to_xcoin(
+            user_id=3,
+            etb_amount=6.0,
+            get_profile_fn=get_profile,
+            adjust_balance_fn=adjust,
+            add_transaction_fn=add_tx,
+        )
+    )
+    assert result["new_etb_balance"] == 14.0
+    assert result["new_xcoin_balance"] == 23.0

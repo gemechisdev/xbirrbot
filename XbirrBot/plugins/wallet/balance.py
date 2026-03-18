@@ -12,6 +12,7 @@ def wallet_keyboard() -> InlineKeyboardMarkup:
         [
             [InlineKeyboardButton("➕ Deposit", callback_data="wallet_deposit")],
             [InlineKeyboardButton("📤 Withdraw", callback_data="wallet_withdraw")],
+            [InlineKeyboardButton("💱 Exchange", callback_data="exchange_main")],
             [InlineKeyboardButton("🔙 Main menu", callback_data="start_back")],
         ]
     )
