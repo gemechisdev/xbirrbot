@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Dict, List, Union
 
 from XbirrBot.core.mongo import mongodb
@@ -469,8 +469,6 @@ async def remove_banned_user(user_id: int):
 
 # ── Referrals ─────────────────────────────────────────────────────────
 
-from datetime import timedelta  # noqa: E402 — grouped with stdlib, used by streak helpers
-
 referralsdb = mongodb.referrals
 XCOIN_REFERRAL_REWARD = 5
 
@@ -726,15 +724,21 @@ async def reset_monthly_stats() -> int:
     return getattr(result, "modified_count", 0)
 
 
-async def add_weekly_activity(user_id: int, etb_won: float = 0, games_played: int = 0):
-    """Increment weekly and monthly activity stats for a user."""
+async def add_weekly_activity(user_id: int, etb_won: float = 0, games_played: int = 0, etb_volume: float = None):
+    """Increment weekly and monthly activity stats for a user.
+
+    etb_won: ETB won (for weekly board ranking).
+    etb_volume: total ETB wagered (for monthly board ranking). Defaults to etb_won when omitted.
+    """
+    if etb_volume is None:
+        etb_volume = etb_won
     await usersdb.update_one(
         {"user_id": user_id},
         {
             "$inc": {
                 "weekly_etb_won": float(etb_won),
                 "weekly_games_played": int(games_played),
-                "monthly_etb_volume": float(etb_won),
+                "monthly_etb_volume": float(etb_volume),
             }
         },
         upsert=True,

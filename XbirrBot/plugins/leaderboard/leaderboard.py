@@ -100,7 +100,7 @@ def _xcoin_reward(streak_days: int) -> int:
     return 5
 
 
-
+def _next_milestone(streak: int) -> tuple:
     """Return (next_milestone_day, xcoin_reward)."""
     if streak < 4:
         return 4, 3
@@ -258,7 +258,7 @@ async def process_claim_bonus(
         # streak_days not returned on already_claimed — fetch separately
         streak_data = await get_streak_info(user_id)
         day = int(streak_data.get("streak_days", 1))
-        reward = _xcoin_reward(day + 1)
+        reward = _xcoin_reward(day)
         return (
             f"✅ Already claimed today!\n"
             f"Come back tomorrow for Day {day + 1} bonus (+{reward} 🪙)."
