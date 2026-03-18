@@ -61,3 +61,25 @@ def test_ng_guess_handler_uses_unique_group():
         f"ng_guess_text_handler must use a unique group (not 0-3) "
         f"to avoid conflicting with other private text handlers; got group={group}"
     )
+
+
+def test_exchange_amount_input_does_not_conflict_with_ng_guess():
+    """exchange_amount_input must be in a different group than ng_guess_text_handler
+    so that both handlers can run independently when user sends text during an
+    active exchange flow."""
+    ng_group = _on_message_group_for_function(
+        ROOT / "XbirrBot" / "plugins" / "games" / "number_guess.py",
+        "ng_guess_text_handler",
+    )
+    exchange_group = _on_message_group_for_function(
+        ROOT / "XbirrBot" / "plugins" / "wallet" / "xcoin.py",
+        "exchange_amount_input",
+    )
+    assert exchange_group != ng_group, (
+        f"exchange_amount_input (group={exchange_group}) must not share a group with "
+        f"ng_guess_text_handler (group={ng_group}); the first registered handler in a "
+        f"group blocks all subsequent handlers in the same group."
+    )
+    assert exchange_group == 5, (
+        f"exchange_amount_input must be in group=5; got group={exchange_group}"
+    )

@@ -209,7 +209,7 @@ if app is not None:
             reply_markup=_exchange_cancel_keyboard(),
         )
 
-    @app.on_message(filters.private & filters.text, group=4)
+    @app.on_message(filters.private & filters.text, group=5)
     async def exchange_amount_input(client, message: Message):
         state = WALLET_FLOW_STATE.get(message.from_user.id)
         if not state or state.get("flow") != "exchange_amount":
