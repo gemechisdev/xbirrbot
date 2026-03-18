@@ -30,16 +30,18 @@ except (ImportError, ModuleNotFoundError):
 
 
 def build_referral_home_keyboard(user_id: int) -> "InlineKeyboardMarkup":
-    referral_link = f"t.me/xbirrbot?start=ref_{user_id}"
+    referral_link = f"https://t.me/xbirrbot?start=ref_{user_id}"
     share_url = (
-        f"tg://msg_url?url=t.me%2Fxbirrbot%3Fstart%3Dref_{user_id}"
+        f"tg://msg_url?url=https%3A%2F%2Ft.me%2Fxbirrbot%3Fstart%3Dref_{user_id}"
         "&text=🎲 Join xbirr — Ethiopia's gaming bot! Win real birr."
         " Get +5 XCoins free when you play your first entry!"
     )
     return InlineKeyboardMarkup(
         [
-            [InlineKeyboardButton("📋 Copy link", copy_text=CopyTextButton(text=referral_link))],
-            [InlineKeyboardButton("📤 Share link", url=share_url)],
+            [
+                InlineKeyboardButton("📋 Copy link", copy_text=CopyTextButton(text=referral_link)),
+                InlineKeyboardButton("📤 Share link", url=share_url),
+            ],
             [InlineKeyboardButton("📊 My referral list", callback_data="referral_list")],
             [InlineKeyboardButton("🔙 Main menu", callback_data="start_back")],
         ]
@@ -83,7 +85,7 @@ async def get_referral_home_text(
         f"👥 Refer & Earn\n"
         f"ጓደኞችህን ጋብዘው XCoins አግኝ! 🪙\n\n"
         f"Your referral link:\n"
-        f"t.me/xbirrbot?start=ref_{user_id}\n\n"
+        f"https://t.me/xbirrbot?start=ref_{user_id}\n\n"
         f"Reward (in XCoins 🪙):\n"
         f"• Friend joins via your link\n"
         f"• Friend makes ≥5 ETB first payment\n"
@@ -167,6 +169,7 @@ if app is not None:
     @app.on_callback_query(filters.regex("^referral_main$"))
     async def referral_main_callback(client, callback_query):
         user_id = callback_query.from_user.id
+        await callback_query.answer()
         await update_streak_activity(user_id)
         text = await get_referral_home_text(user_id)
         keyboard = build_referral_home_keyboard(user_id)
@@ -175,6 +178,7 @@ if app is not None:
     @app.on_callback_query(filters.regex("^referral_list$"))
     async def referral_list_callback(client, callback_query):
         user_id = callback_query.from_user.id
+        await callback_query.answer()
         text = await get_referral_list_text(user_id)
         keyboard = build_referral_list_keyboard()
         await callback_query.edit_message_text(text, reply_markup=keyboard)
@@ -182,6 +186,7 @@ if app is not None:
     @app.on_callback_query(filters.regex("^referral_back$"))
     async def referral_back_callback(client, callback_query):
         user_id = callback_query.from_user.id
+        await callback_query.answer()
         text = await get_referral_home_text(user_id)
         keyboard = build_referral_home_keyboard(user_id)
         await callback_query.edit_message_text(text, reply_markup=keyboard)

@@ -74,7 +74,7 @@ def test_get_referral_home_text_contains_stats():
         )
     )
 
-    assert "t.me/xbirrbot?start=ref_12345" in text
+    assert "https://t.me/xbirrbot?start=ref_12345" in text
     assert "Total referred:    5" in text
     assert "Successful (paid): 3" in text
     assert "Pending:           2" in text
@@ -197,3 +197,56 @@ def test_handle_referral_start_valid_id():
 def test_referral_reward_constant():
     mod = _load_referral_module()
     assert mod.XCOIN_REFERRAL_REWARD == 5
+
+
+def test_build_referral_home_keyboard_copy_text_button():
+    """Copy link (CopyTextButton) and Share link must be on the same row, side by side."""
+    from pyrogram.types import CopyTextButton, InlineKeyboardButton, InlineKeyboardMarkup
+
+    mod = _load_referral_module()
+    kb = mod.build_referral_home_keyboard(99999)
+
+    assert isinstance(kb, InlineKeyboardMarkup)
+
+    # Find the row that contains the Copy link button
+    copy_row = next(
+        (row for row in kb.inline_keyboard if any("Copy link" in b.text for b in row)),
+        None,
+    )
+    assert copy_row is not None, "'Copy link' button not found in any keyboard row"
+
+    copy_btn = next(b for b in copy_row if "Copy link" in b.text)
+    share_btn = next((b for b in copy_row if "Share link" in b.text), None)
+
+    # Both buttons must be in the same row
+    assert share_btn is not None, "'Share link' button must be on the same row as 'Copy link'"
+
+    # Copy link must use CopyTextButton with the full https:// referral link
+    assert copy_btn.copy_text is not None, "Copy link button must use CopyTextButton"
+    assert isinstance(copy_btn.copy_text, CopyTextButton)
+    assert copy_btn.copy_text.text == "https://t.me/xbirrbot?start=ref_99999"
+
+    # Share link must be a URL button containing the user_id
+    assert share_btn.url is not None
+    assert "99999" in share_btn.url
+
+
+def test_build_referral_home_keyboard_link_uses_https():
+    """Referral link in text must use https:// prefix for auto-linking in Telegram."""
+    mod = _load_referral_module()
+
+    async def stats_fn(user_id):
+        return {"total": 0, "successful": 0, "pending": 0}
+
+    async def top_fn(limit=1):
+        return []
+
+    text = asyncio.run(
+        mod.get_referral_home_text(
+            user_id=777,
+            get_referral_stats_fn=stats_fn,
+            get_top_referrers_fn=top_fn,
+        )
+    )
+
+    assert "https://t.me/xbirrbot?start=ref_777" in text
