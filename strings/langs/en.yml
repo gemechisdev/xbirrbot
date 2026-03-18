@@ -12,6 +12,7 @@ help_4: "ℹ️ <b><u>About</u></b>\n\n/alive — Check if bot is online\n/stats
 
 # ─── Ping ────────────────────────────────────────────────────
 ping_1: "🏓 <b>Pong!</b>\n\n<b>Response time:</b> <code>{0}ms</code>"
+ping_2: "⏳ Pinging…"
 
 # ─── Settings ────────────────────────────────────────────────
 settings_1: "⚙️ <b>Settings for {0}</b>"
@@ -22,6 +23,7 @@ error_1: "💀 Oops, something broke while processing your request.\n\nException
 
 # ─── General (used by decorators) ────────────────────────────
 general_1: "🤔 Reply to a user's message or give me a username/user ID."
+general_2: "🤔 User not found."
 general_3: "🤖 You're sending commands as an anonymous admin. Please send as yourself to use admin commands."
 general_4: "🔒 You need admin rights to use this command."
 
@@ -120,3 +122,45 @@ BACK_PAGE: "◁"
 
 # ─── Maintenance fallback ───────────────────────────────────
 maintenance_1: "🔧 {0} is under maintenance, try again after few moments.\nBot ID = {1}"
+
+# ─── Help (additional) ───────────────────────────────────────
+help_menu_title: "📚 <b>{0} — Help Menu</b>\n\nChoose a category below to get started."
+help_group_msg: "Tap below to see the help menu in private chat."
+help_not_found: "Help text not available."
+
+# ─── Alive ───────────────────────────────────────────────────
+alive_1: "✅ <b>{0}</b> is alive!\n\n<b>Uptime:</b> <code>{1}</code>"
+
+# ─── Info ────────────────────────────────────────────────────
+info_1: "<b>ℹ️ User Info</b>\n\n"
+info_2: "<b>First name:</b> {0}\n"
+info_3: "<b>Last name:</b> {0}\n"
+info_4: "<b>User ID:</b> <code>{0}</code>\n"
+info_5: "<b>Username:</b> @{0}\n"
+info_6: "<b>User link:</b> <a href='tg://user?id={0}'>Link</a>\n"
+info_7: "<b>Is bot:</b> Yes\n"
+info_8: "<b>Premium:</b> Yes\n"
+info_9: "❌ User not found."
+info_10: "Reply to a user or provide a user ID/username."
+
+# ─── Ask ─────────────────────────────────────────────────────
+ask_1: "⚠️ AI API is not configured. Set <code>AI_API_TOKEN</code> to enable this feature."
+ask_2: "<b>Usage:</b> <code>/ask [your question]</code>"
+ask_3: "🤔 Thinking…"
+ask_4: "❌ Error: <code>{0}</code>"
+
+# ─── Onboarding ──────────────────────────────────────────────
+onboard_1: "📲 <b>Set up your payout method</b>\n\nChoose your preferred method below.\nYou can add or change both later in 👤 Profile."
+onboard_2: "💳 <b>Enter your Telebirr number</b>\nFormat: 09XXXXXXXX or +2519XXXXXXXX\n\nSend the number as a message now, or tap Skip."
+onboard_3: "🏦 <b>Enter your CBE account number</b>\nFormat: 13-digit account number\n\nSend the account number as a message now, or tap Skip."
+onboard_4: "✅ <b>You're all set!</b>\n\nYou can link your Telebirr/CBE payout method anytime from 👤 Profile."
+onboard_5: "Setup skipped"
+onboard_6: "⚠️ Invalid format. Enter a valid Ethiopian number (09XXXXXXXX or +2519XXXXXXXX)."
+onboard_7: "✅ Telebirr linked: <code>{0}</code>\nYou can change this anytime in 👤 Profile."
+onboard_8: "⚠️ CBE account numbers are 13 digits. Please check and try again."
+onboard_9: "✅ CBE account linked: <code>{0}</code>\nYou can change this anytime in 👤 Profile."
+onboard_back: "👋 <b>Welcome to xbirr!</b>\n\nWin real birr in games and lottery, right inside Telegram. 🇪🇹"
+
+# ─── Start (welcome text) ────────────────────────────────────
+start_new: "🎉 <b>Welcome to xbirr!</b>\nወደ xbirr እንኳን ደህና መጡ!\n\n💸 Pay via Telebirr or CBE\n🎲 Play games or join lottery\n🏆 Win real birr or collect XCoins\n\n💡 Linking your Telebirr/CBE payout method is optional — you can skip now and add it later in Profile."
+start_return: "👋 <b>Welcome back, {0}!</b>\n\n🎯 Ready for your next xbirr round?\nUse /help for commands and tips from {1}."
