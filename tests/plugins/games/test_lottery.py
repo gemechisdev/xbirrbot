@@ -1,8 +1,10 @@
 import asyncio
+import logging as _stdlib_logging
 import sys
 from importlib.util import module_from_spec, spec_from_file_location
 from pathlib import Path
 from types import ModuleType
+from unittest.mock import MagicMock
 
 
 LOTTERY_PATH = (
@@ -14,10 +16,12 @@ LOTTERY_PATH = (
 )
 
 
-def _load_lottery_module():
+def _inject_mock_modules():
+    """Pre-populate sys.modules so lottery.py loads without real Pyrogram/XbirrBot."""
     async def _noop(*args, **kwargs):
         return {}
 
+    # XbirrBot.utils.database
     fake_db = ModuleType("XbirrBot.utils.database")
     fake_db.add_user_transaction = _noop
     fake_db.adjust_user_balances = _noop
@@ -25,6 +29,34 @@ def _load_lottery_module():
     fake_db.get_user_profile = _noop
     sys.modules["XbirrBot.utils.database"] = fake_db
 
+    # XbirrBot and XbirrBot.logging
+    fake_xbirrbot = ModuleType("XbirrBot")
+    fake_xbirrbot.app = MagicMock()
+    sys.modules.setdefault("XbirrBot", fake_xbirrbot)
+    fake_xbirrbot_logging = ModuleType("XbirrBot.logging")
+    fake_xbirrbot_logging.LOGGER = lambda name: _stdlib_logging.getLogger(name)
+    sys.modules["XbirrBot.logging"] = fake_xbirrbot_logging
+
+    # XbirrBot.utils.decorators.language
+    fake_lang = ModuleType("XbirrBot.utils.decorators.language")
+    fake_lang.language = lambda f: f
+    fake_lang.languageCB = lambda f: f
+    sys.modules["XbirrBot.utils.decorators"] = ModuleType("XbirrBot.utils.decorators")
+    sys.modules["XbirrBot.utils.decorators.language"] = fake_lang
+
+    # pyrogram
+    fake_pyrogram = ModuleType("pyrogram")
+    fake_pyrogram.filters = MagicMock()
+    sys.modules["pyrogram"] = fake_pyrogram
+    fake_types = ModuleType("pyrogram.types")
+    for cls_name in ("CallbackQuery", "InlineKeyboardButton", "InlineKeyboardMarkup", "Message"):
+        setattr(fake_types, cls_name, type(cls_name, (), {}))
+    fake_pyrogram.types = fake_types
+    sys.modules["pyrogram.types"] = fake_types
+
+
+def _load_lottery_module():
+    _inject_mock_modules()
     spec = spec_from_file_location("lottery_module_for_tests", LOTTERY_PATH)
     module = module_from_spec(spec)
     spec.loader.exec_module(module)
@@ -35,7 +67,7 @@ def _fresh_state():
     return {
         "pools": {
             "pool_10": {
-                "config": {"entry_fee_etb": 10.0, "draw_time": "21:20 EAT"},
+                "config": {"entry_fee_etb": 10.0, "draw_time": "9:20 PM EAT"},
                 "tickets": [],
                 "history": [],
                 "pending_result": None,

@@ -29,16 +29,19 @@ def test_start_main_keyboard_includes_games_and_lottery_buttons():
 
 
 def test_games_menu_has_correct_buttons():
+    source = GAMES_PATH.read_text()
+    # Button labels are now sourced from en.yml via the _ dict — verify the keys are referenced
+    assert '"games_xo_btn"' in source
+    assert '"games_rps_btn"' in source
+    assert '"games_ng_btn"' in source
+    assert '"games_soon_btn"' in source
+    assert '"games_main_menu_btn"' in source
+    # callback_data values remain as string literals in the source
     labels = _string_constants(GAMES_PATH)
-    assert "🔴 XO (Tic-Tac-Toe) – 5 ETB" in labels
     assert "xo_main" in labels
-    assert "✂️ Rock-Paper-Scissors – 5 ETB" in labels
     assert "rps_main" in labels
-    assert "🔢 Number Guess (1–100) – 5 ETB" in labels
     assert "numguess_main" in labels
-    assert "🚧 More games soon..." in labels
     assert "games_coming_soon" in labels
-    assert "🔙 Main menu" in labels
     assert "start_back" in labels
 
 
