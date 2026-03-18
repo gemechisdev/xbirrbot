@@ -465,3 +465,297 @@ async def remove_banned_user(user_id: int):
     if not is_gbanned:
         return
     return await blockeddb.delete_one({"user_id": user_id})
+
+
+# ── Referrals ─────────────────────────────────────────────────────────
+
+from datetime import timedelta  # noqa: E402 — grouped with stdlib, used by streak helpers
+
+referralsdb = mongodb.referrals
+XCOIN_REFERRAL_REWARD = 5
+
+
+async def record_referral(referred_user_id: int, referrer_user_id: int) -> dict:
+    """Record a pending referral. Returns status 'recorded', 'self_referral', or 'duplicate'."""
+    if referred_user_id == referrer_user_id:
+        return {"status": "self_referral"}
+    existing = await referralsdb.find_one({"referred_user_id": referred_user_id})
+    if existing:
+        return {"status": "duplicate"}
+    await referralsdb.insert_one({
+        "referred_user_id": referred_user_id,
+        "referrer_user_id": referrer_user_id,
+        "status": "pending",
+        "created_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "completed_at": None,
+    })
+    return {"status": "recorded"}
+
+
+async def get_referral_info(referred_user_id: int) -> Union[Dict, None]:
+    """Return the referral document for a referred user, or None."""
+    return await referralsdb.find_one({"referred_user_id": referred_user_id})
+
+
+async def complete_referral(
+    referred_user_id: int,
+    adjust_balance_fn=None,
+    add_transaction_fn=None,
+) -> dict:
+    """Complete a referral: credit +5 XCoins to both sides."""
+    if adjust_balance_fn is None:
+        adjust_balance_fn = adjust_user_balances
+    if add_transaction_fn is None:
+        add_transaction_fn = add_user_transaction
+
+    doc = await referralsdb.find_one({"referred_user_id": referred_user_id})
+    if not doc:
+        return {"status": "not_found"}
+    if doc.get("status") == "completed":
+        return {"status": "already_completed"}
+
+    referrer_id = doc["referrer_user_id"]
+    await referralsdb.update_one(
+        {"referred_user_id": referred_user_id},
+        {"$set": {"status": "completed", "completed_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}},
+    )
+    await adjust_balance_fn(referrer_id, xcoin_delta=XCOIN_REFERRAL_REWARD)
+    await adjust_balance_fn(referred_user_id, xcoin_delta=XCOIN_REFERRAL_REWARD)
+    await add_transaction_fn(referrer_id, "Referral reward", XCOIN_REFERRAL_REWARD, "XCoin", "completed")
+    await add_transaction_fn(referred_user_id, "Referral welcome bonus", XCOIN_REFERRAL_REWARD, "XCoin", "completed")
+    return {"status": "success", "referrer_id": referrer_id, "referred_id": referred_user_id}
+
+
+async def get_referral_stats(user_id: int) -> dict:
+    """Return referral stats for a referrer: total, successful, pending counts."""
+    total = await referralsdb.count_documents({"referrer_user_id": user_id})
+    successful = await referralsdb.count_documents({"referrer_user_id": user_id, "status": "completed"})
+    pending = total - successful
+    return {"total": total, "successful": successful, "pending": pending}
+
+
+async def get_top_referrers(limit: int = 10) -> List[dict]:
+    """Return top referrers by successful referral count."""
+    pipeline = [
+        {"$match": {"status": "completed"}},
+        {"$group": {"_id": "$referrer_user_id", "successful_count": {"$sum": 1}}},
+        {"$sort": {"successful_count": -1}},
+        {"$limit": limit},
+    ]
+    results = []
+    async for doc in referralsdb.aggregate(pipeline):
+        results.append({"user_id": doc["_id"], "successful_count": doc["successful_count"]})
+    return results
+
+
+# ── Streaks ───────────────────────────────────────────────────────────
+
+STREAK_TIER_1_REWARD = 1   # days 1-3
+STREAK_TIER_2_REWARD = 3   # days 4-6
+STREAK_TIER_3_REWARD = 5   # day 7+
+
+
+def _streak_xcoin_reward(streak_days: int) -> int:
+    if streak_days >= 7:
+        return STREAK_TIER_3_REWARD
+    if streak_days >= 4:
+        return STREAK_TIER_2_REWARD
+    return STREAK_TIER_1_REWARD
+
+
+async def get_streak_info(user_id: int) -> dict:
+    """Return streak info for a user."""
+    profile = await usersdb.find_one({"user_id": user_id}) or {}
+    streak_days = int(profile.get("streak_days", 0))
+    best_streak = int(profile.get("best_streak", streak_days))
+    last_active_date = profile.get("last_active_date")
+    claimed_today_date = profile.get("claimed_today_date")
+    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    claimed_today = claimed_today_date == today
+    return {
+        "streak_days": streak_days,
+        "best_streak": best_streak,
+        "last_active_date": last_active_date,
+        "claimed_today": claimed_today,
+    }
+
+
+async def update_streak_activity(user_id: int) -> dict:
+    """Record user activity and update streak. Returns updated streak_info."""
+    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    profile = await usersdb.find_one({"user_id": user_id}) or {}
+    last_active_date = profile.get("last_active_date")
+    streak_days = int(profile.get("streak_days", 0))
+    best_streak = int(profile.get("best_streak", 0))
+
+    if last_active_date == today:
+        return await get_streak_info(user_id)
+
+    yesterday = (datetime.now(timezone.utc).date() - timedelta(days=1)).strftime("%Y-%m-%d")
+    if last_active_date == yesterday:
+        streak_days += 1
+    else:
+        streak_days = 1
+
+    if streak_days > best_streak:
+        best_streak = streak_days
+
+    await usersdb.update_one(
+        {"user_id": user_id},
+        {
+            "$set": {
+                "streak_days": streak_days,
+                "best_streak": best_streak,
+                "last_active_date": today,
+            }
+        },
+        upsert=True,
+    )
+    claimed_today_date = profile.get("claimed_today_date")
+    claimed_today = claimed_today_date == today
+    return {
+        "streak_days": streak_days,
+        "best_streak": best_streak,
+        "last_active_date": today,
+        "claimed_today": claimed_today,
+    }
+
+
+async def claim_streak_bonus(
+    user_id: int,
+    adjust_balance_fn=None,
+    add_transaction_fn=None,
+) -> dict:
+    """Claim the daily streak bonus. Returns status 'claimed' or 'already_claimed'."""
+    if adjust_balance_fn is None:
+        adjust_balance_fn = adjust_user_balances
+    if add_transaction_fn is None:
+        add_transaction_fn = add_user_transaction
+
+    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    profile = await usersdb.find_one({"user_id": user_id}) or {}
+    streak_days = int(profile.get("streak_days", 0))
+    claimed_today_date = profile.get("claimed_today_date")
+
+    if claimed_today_date == today:
+        return {"status": "already_claimed"}
+
+    xcoin_reward = _streak_xcoin_reward(streak_days)
+    free_ticket = streak_days >= 7 and streak_days % 7 == 0
+
+    update_fields: dict = {"claimed_today_date": today}
+    if free_ticket:
+        await usersdb.update_one(
+            {"user_id": user_id},
+            {"$inc": {"free_tickets": 1}, "$set": update_fields},
+            upsert=True,
+        )
+    else:
+        await usersdb.update_one(
+            {"user_id": user_id},
+            {"$set": update_fields},
+            upsert=True,
+        )
+
+    await adjust_balance_fn(user_id, xcoin_delta=xcoin_reward)
+    await add_transaction_fn(user_id, f"Streak Day {streak_days} bonus", xcoin_reward, "XCoin", "completed")
+    return {
+        "status": "claimed",
+        "xcoin_reward": xcoin_reward,
+        "streak_days": streak_days,
+        "free_ticket": free_ticket,
+    }
+
+
+# ── Leaderboard ───────────────────────────────────────────────────────
+
+async def get_weekly_leaderboard(limit: int = 10) -> List[dict]:
+    """Return top users by weekly ETB won + games played."""
+    results = []
+    cursor = usersdb.find(
+        {"user_id": {"$gt": 0}},
+        {"user_id": 1, "first_name": 1, "last_name": 1, "weekly_etb_won": 1, "weekly_games_played": 1},
+    ).sort([("weekly_etb_won", -1), ("weekly_games_played", -1)]).limit(limit)
+    async for doc in cursor:
+        first = doc.get("first_name") or ""
+        last = doc.get("last_name") or ""
+        display_name = (first + " " + last).strip() or f"User {doc['user_id']}"
+        results.append({
+            "user_id": doc["user_id"],
+            "display_name": display_name,
+            "weekly_etb_won": float(doc.get("weekly_etb_won", 0)),
+            "weekly_games_played": int(doc.get("weekly_games_played", 0)),
+        })
+    return results
+
+
+async def get_monthly_leaderboard(limit: int = 10) -> List[dict]:
+    """Return top users by monthly ETB wagered volume."""
+    results = []
+    cursor = usersdb.find(
+        {"user_id": {"$gt": 0}},
+        {"user_id": 1, "first_name": 1, "last_name": 1, "monthly_etb_volume": 1},
+    ).sort("monthly_etb_volume", -1).limit(limit)
+    async for doc in cursor:
+        first = doc.get("first_name") or ""
+        last = doc.get("last_name") or ""
+        display_name = (first + " " + last).strip() or f"User {doc['user_id']}"
+        results.append({
+            "user_id": doc["user_id"],
+            "display_name": display_name,
+            "monthly_etb_volume": float(doc.get("monthly_etb_volume", 0)),
+        })
+    return results
+
+
+async def reset_weekly_stats() -> int:
+    """Reset weekly ETB won and games played for all users. Returns modified count."""
+    result = await usersdb.update_many(
+        {},
+        {"$set": {"weekly_etb_won": 0, "weekly_games_played": 0}},
+    )
+    return getattr(result, "modified_count", 0)
+
+
+async def reset_monthly_stats() -> int:
+    """Reset monthly ETB volume for all users. Returns modified count."""
+    result = await usersdb.update_many(
+        {},
+        {"$set": {"monthly_etb_volume": 0}},
+    )
+    return getattr(result, "modified_count", 0)
+
+
+async def add_weekly_activity(user_id: int, etb_won: float = 0, games_played: int = 0):
+    """Increment weekly and monthly activity stats for a user."""
+    await usersdb.update_one(
+        {"user_id": user_id},
+        {
+            "$inc": {
+                "weekly_etb_won": float(etb_won),
+                "weekly_games_played": int(games_played),
+                "monthly_etb_volume": float(etb_won),
+            }
+        },
+        upsert=True,
+    )
+
+
+async def get_user_rank_weekly(user_id: int) -> int:
+    """Return the 1-based weekly rank of a user.
+
+    Mirrors the leaderboard sort: weekly_etb_won desc, then weekly_games_played desc.
+    """
+    profile = await usersdb.find_one({"user_id": user_id}) or {}
+    user_etb_won = float(profile.get("weekly_etb_won", 0))
+    user_games = int(profile.get("weekly_games_played", 0))
+    rank = await usersdb.count_documents({
+        "$or": [
+            {"weekly_etb_won": {"$gt": user_etb_won}},
+            {
+                "weekly_etb_won": user_etb_won,
+                "weekly_games_played": {"$gt": user_games},
+            },
+        ]
+    })
+    return rank + 1
