@@ -13,6 +13,8 @@ REFERRAL_PATH = (
     / "referral.py"
 )
 
+_PAGE_SIZE = 10  # must match REFERRAL_LIST_PER_PAGE in referral.py
+
 
 def _load_referral_module():
     """Load the referral module with all heavy dependencies stubbed out."""
@@ -20,7 +22,7 @@ def _load_referral_module():
     async def _noop(*args, **kwargs):
         return {}
 
-    async def _record_referral_stub(referred, referrer):
+    async def _record_referral_stub(referred, referrer, display_name=None, is_served_fn=None):
         return {"status": "recorded"}
 
     async def _get_referral_stats_stub(user_id):
@@ -32,11 +34,19 @@ def _load_referral_module():
     async def _update_streak_stub(user_id):
         return {"streak_days": 1}
 
+    async def _is_served_stub(user_id):
+        return False
+
+    async def _get_referral_list_page_stub(user_id, page=0, per_page=_PAGE_SIZE):
+        return {"referrals": [], "total": 0, "page": 0, "total_pages": 1, "per_page": per_page}
+
     fake_db = ModuleType("XbirrBot.utils.database")
     fake_db.complete_referral = _noop
     fake_db.get_referral_info = _noop
+    fake_db.get_referral_list_page = _get_referral_list_page_stub
     fake_db.get_referral_stats = _get_referral_stats_stub
     fake_db.get_top_referrers = _get_top_referrers_stub
+    fake_db.is_served_user = _is_served_stub
     fake_db.record_referral = _record_referral_stub
     fake_db.update_streak_activity = _update_streak_stub
 
@@ -52,6 +62,26 @@ def _load_referral_module():
     module = module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
+
+
+def _make_page_fn(referrals: list):
+    """Return a get_page_fn stub that paginates a fixed list of referral dicts."""
+    per_page = _PAGE_SIZE
+
+    async def _fn(user_id, page, per_page_arg):
+        total = len(referrals)
+        total_pages = max(1, (total + per_page - 1) // per_page)
+        page = max(0, min(page, total_pages - 1))
+        start = page * per_page
+        return {
+            "referrals": referrals[start: start + per_page],
+            "total": total,
+            "page": page,
+            "total_pages": total_pages,
+            "per_page": per_page,
+        }
+
+    return _fn
 
 
 # ── Tests ────────────────────────────────────────────────────────────
@@ -106,33 +136,35 @@ def test_get_referral_home_text_includes_top_referrer():
 def test_get_referral_list_text_empty():
     mod = _load_referral_module()
 
-    async def empty_fn(user_id):
-        return []
-
-    text = asyncio.run(mod.get_referral_list_text(user_id=1, referrals_fn=empty_fn))
+    text, page, total_pages = asyncio.run(
+        mod.get_referral_list_text(user_id=1, get_page_fn=_make_page_fn([]))
+    )
     assert "No referrals yet" in text
+    assert page == 0
+    assert total_pages == 1
 
 
 def test_get_referral_list_text_with_entries():
     mod = _load_referral_module()
 
-    async def referrals_fn(user_id):
-        return [
-            {
-                "referred_user_id": 101,
-                "display_name": "Bob",
-                "created_at": "2026-03-16T14:00:00",
-                "status": "completed",
-            },
-            {
-                "referred_user_id": 102,
-                "display_name": None,
-                "created_at": "2026-03-15T11:30:00",
-                "status": "pending",
-            },
-        ]
+    referrals = [
+        {
+            "referred_user_id": 101,
+            "display_name": "Bob",
+            "created_at": "2026-03-16T14:00:00",
+            "status": "completed",
+        },
+        {
+            "referred_user_id": 102,
+            "display_name": None,
+            "created_at": "2026-03-15T11:30:00",
+            "status": "pending",
+        },
+    ]
 
-    text = asyncio.run(mod.get_referral_list_text(user_id=1, referrals_fn=referrals_fn))
+    text, page, total_pages = asyncio.run(
+        mod.get_referral_list_text(user_id=1, get_page_fn=_make_page_fn(referrals))
+    )
 
     assert "Bob" in text
     assert "✅ Paid" in text
@@ -145,12 +177,13 @@ def test_get_referral_list_text_with_entries():
 def test_get_referral_list_text_pending_footer():
     mod = _load_referral_module()
 
-    async def referrals_fn(user_id):
-        return [
-            {"referred_user_id": 200, "display_name": "Carol", "created_at": "2026-03-17T10:00:00", "status": "pending"},
-        ]
+    referrals = [
+        {"referred_user_id": 200, "display_name": "Carol", "created_at": "2026-03-17T10:00:00", "status": "pending"},
+    ]
 
-    text = asyncio.run(mod.get_referral_list_text(user_id=1, referrals_fn=referrals_fn))
+    text, _, _ = asyncio.run(
+        mod.get_referral_list_text(user_id=1, get_page_fn=_make_page_fn(referrals))
+    )
     assert "≥5 ETB payment" in text
 
 
@@ -159,19 +192,27 @@ def test_handle_referral_start_invalid_id():
     mod = _load_referral_module()
     calls = []
 
-    async def record_fn(referred, referrer):
+    async def record_fn(referred, referrer, display_name=None, is_served_fn=None):
         calls.append((referred, referrer))
         return {"status": "recorded"}
 
+    async def not_served(user_id):
+        return False
+
     class FakeUser:
         id = 500
+        first_name = "Test"
+        last_name = None
 
     class FakeMessage:
         from_user = FakeUser()
 
-    # patch record_referral
-    mod.record_referral = record_fn
-    asyncio.run(mod.handle_referral_start(None, FakeMessage(), "not_a_number"))
+    asyncio.run(
+        mod.handle_referral_start(
+            None, FakeMessage(), "not_a_number",
+            is_served_fn=not_served, record_referral_fn=record_fn,
+        )
+    )
     assert calls == []
 
 
@@ -179,19 +220,116 @@ def test_handle_referral_start_valid_id():
     mod = _load_referral_module()
     calls = []
 
-    async def record_fn(referred, referrer):
-        calls.append((referred, referrer))
+    async def record_fn(referred, referrer, display_name=None, is_served_fn=None):
+        calls.append((referred, referrer, display_name))
         return {"status": "recorded"}
+
+    async def not_served(user_id):
+        return False
 
     class FakeUser:
         id = 500
+        first_name = "Alice"
+        last_name = None
 
     class FakeMessage:
         from_user = FakeUser()
 
-    mod.record_referral = record_fn
-    asyncio.run(mod.handle_referral_start(None, FakeMessage(), "123"))
-    assert calls == [(500, 123)]
+    asyncio.run(
+        mod.handle_referral_start(
+            None, FakeMessage(), "123",
+            is_served_fn=not_served, record_referral_fn=record_fn,
+        )
+    )
+    assert calls == [(500, 123, "Alice")]
+
+
+def test_handle_referral_start_existing_user_skipped():
+    """If the clicking user already has an account, referral must be ignored."""
+    mod = _load_referral_module()
+    calls = []
+
+    async def record_fn(referred, referrer, display_name=None, is_served_fn=None):
+        calls.append((referred, referrer))
+        return {"status": "recorded"}
+
+    async def already_served(user_id):
+        return True  # user is already in the system
+
+    class FakeUser:
+        id = 700
+        first_name = "Old"
+        last_name = "User"
+
+    class FakeMessage:
+        from_user = FakeUser()
+
+    asyncio.run(
+        mod.handle_referral_start(
+            None, FakeMessage(), "200",
+            is_served_fn=already_served, record_referral_fn=record_fn,
+        )
+    )
+    # record_referral must NOT have been called
+    assert calls == []
+
+
+def test_handle_referral_start_self_referral_skipped():
+    """A user clicking their own referral link must be ignored before any DB call."""
+    mod = _load_referral_module()
+    calls = []
+
+    async def record_fn(referred, referrer, display_name=None, is_served_fn=None):
+        calls.append((referred, referrer))
+        return {"status": "recorded"}
+
+    async def not_served(user_id):
+        return False
+
+    class FakeUser:
+        id = 300
+        first_name = "Self"
+        last_name = None
+
+    class FakeMessage:
+        from_user = FakeUser()
+
+    asyncio.run(
+        mod.handle_referral_start(
+            None, FakeMessage(), "300",  # same as user_id
+            is_served_fn=not_served, record_referral_fn=record_fn,
+        )
+    )
+    assert calls == []
+
+
+def test_handle_referral_start_display_name_last_name():
+    """Full name (first + last) must be stored when last_name is available."""
+    mod = _load_referral_module()
+    calls = []
+
+    async def record_fn(referred, referrer, display_name=None, is_served_fn=None):
+        calls.append(display_name)
+        return {"status": "recorded"}
+
+    async def not_served(user_id):
+        return False
+
+    class FakeUser:
+        id = 600
+        first_name = "John"
+        last_name = "Doe"
+
+    class FakeMessage:
+        from_user = FakeUser()
+
+    asyncio.run(
+        mod.handle_referral_start(
+            None, FakeMessage(), "999",
+            is_served_fn=not_served, record_referral_fn=record_fn,
+        )
+    )
+    assert calls == ["John Doe"]
 
 
 def test_referral_reward_constant():
@@ -274,3 +412,120 @@ def test_build_referral_home_keyboard_link_uses_https():
     )
 
     assert "https://t.me/xbirrbot?start=ref_777" in text
+
+
+# ── Pagination tests ─────────────────────────────────────────────────
+
+
+def test_get_referral_list_text_pagination_second_page():
+    """Second page must show items 11-20 with the correct page indicator."""
+    mod = _load_referral_module()
+
+    referrals = [
+        {
+            "referred_user_id": i,
+            "display_name": f"User{i}",
+            "created_at": "2026-03-16T10:00:00",
+            "status": "pending",
+        }
+        for i in range(1, 22)  # 21 referrals → 3 pages
+    ]
+
+    text, page, total_pages = asyncio.run(
+        mod.get_referral_list_text(user_id=1, page=1, get_page_fn=_make_page_fn(referrals))
+    )
+
+    assert page == 1
+    assert total_pages == 3
+    assert "Page 2/3" in text
+    # Items 11-20 (page 1, start_idx=11) must appear as numbered lines
+    assert "11. User11" in text
+    assert "20. User20" in text
+    # Page 0 numbered entries (1. … 10.) must not appear as standalone line entries.
+    # Use the " │ " separator as an anchor to distinguish exact lines from substrings.
+    assert "1. User1  │" not in text
+    assert "10. User10  │" not in text
+
+
+def test_get_referral_list_text_single_page_no_nav():
+    """Single-page list must return total_pages=1."""
+    mod = _load_referral_module()
+
+    referrals = [
+        {"referred_user_id": 1, "display_name": "Only", "created_at": "2026-03-17T10:00:00", "status": "completed"},
+    ]
+
+    text, page, total_pages = asyncio.run(
+        mod.get_referral_list_text(user_id=1, get_page_fn=_make_page_fn(referrals))
+    )
+
+    assert total_pages == 1
+    assert "Page 1/1" in text
+
+
+def test_build_referral_list_keyboard_no_nav_on_single_page():
+    """No prev/next navigation when there is only one page."""
+    from pyrogram.types import InlineKeyboardMarkup
+
+    mod = _load_referral_module()
+    kb = mod.build_referral_list_keyboard(page=0, total_pages=1)
+
+    assert isinstance(kb, InlineKeyboardMarkup)
+    all_texts = [b.text for row in kb.inline_keyboard for b in row]
+    assert "◀ Prev" not in all_texts
+    assert "Next ▶" not in all_texts
+    assert any("Refresh" in t for t in all_texts)
+
+
+def test_build_referral_list_keyboard_shows_next_on_first_page():
+    """First page of multi-page list shows Next but no Prev."""
+    from pyrogram.types import InlineKeyboardMarkup
+
+    mod = _load_referral_module()
+    kb = mod.build_referral_list_keyboard(page=0, total_pages=3)
+
+    all_texts = [b.text for row in kb.inline_keyboard for b in row]
+    assert "◀ Prev" not in all_texts
+    assert "Next ▶" in all_texts
+
+
+def test_build_referral_list_keyboard_shows_prev_on_last_page():
+    """Last page of multi-page list shows Prev but no Next."""
+    from pyrogram.types import InlineKeyboardMarkup
+
+    mod = _load_referral_module()
+    kb = mod.build_referral_list_keyboard(page=2, total_pages=3)
+
+    all_texts = [b.text for row in kb.inline_keyboard for b in row]
+    assert "◀ Prev" in all_texts
+    assert "Next ▶" not in all_texts
+
+
+def test_build_referral_list_keyboard_shows_both_nav_on_middle_page():
+    """Middle page shows both Prev and Next buttons."""
+    from pyrogram.types import InlineKeyboardMarkup
+
+    mod = _load_referral_module()
+    kb = mod.build_referral_list_keyboard(page=1, total_pages=3)
+
+    all_texts = [b.text for row in kb.inline_keyboard for b in row]
+    assert "◀ Prev" in all_texts
+    assert "Next ▶" in all_texts
+
+
+def test_build_referral_list_keyboard_callback_data_includes_page():
+    """Pagination buttons must encode the target page in callback data."""
+    mod = _load_referral_module()
+    kb = mod.build_referral_list_keyboard(page=1, total_pages=3)
+
+    all_buttons = [b for row in kb.inline_keyboard for b in row]
+    prev_btn = next(b for b in all_buttons if "Prev" in b.text)
+    next_btn = next(b for b in all_buttons if "Next" in b.text)
+
+    assert prev_btn.callback_data == "referral_list_0"
+    assert next_btn.callback_data == "referral_list_2"
+
+
+def test_referral_list_per_page_constant():
+    mod = _load_referral_module()
+    assert mod.REFERRAL_LIST_PER_PAGE == 10

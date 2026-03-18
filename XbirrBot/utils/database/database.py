@@ -473,16 +473,52 @@ referralsdb = mongodb.referrals
 XCOIN_REFERRAL_REWARD = 5
 
 
-async def record_referral(referred_user_id: int, referrer_user_id: int) -> dict:
-    """Record a pending referral. Returns status 'recorded', 'self_referral', or 'duplicate'."""
+REFERRAL_LIST_PER_PAGE = 10
+
+
+async def record_referral(
+    referred_user_id: int,
+    referrer_user_id: int,
+    display_name: str = None,
+    is_served_fn=None,
+) -> dict:
+    """Record a pending referral.
+
+    Args:
+        referred_user_id:  Telegram user ID of the person who clicked the referral link.
+        referrer_user_id:  Telegram user ID of the person who shared the link.
+        display_name:      Optional Telegram display name of the referred user
+                           (first_name + last_name). Stored for the referral list UI.
+                           May be None when the name is not available.
+        is_served_fn:      Optional callable ``async (user_id) -> bool`` used to check
+                           whether a user already has an account.  Defaults to
+                           ``is_served_user`` (injected for testing).
+
+    Returns status:
+      'recorded'       – referral successfully recorded (new user, first referral).
+      'self_referral'  – referred and referrer are the same user.
+      'existing_user'  – user was already using the bot; referral not eligible.
+      'duplicate'      – user was already referred by someone; cannot be referred again.
+    """
+    if is_served_fn is None:
+        is_served_fn = is_served_user
+
     if referred_user_id == referrer_user_id:
         return {"status": "self_referral"}
+
+    # Only brand-new users are eligible for referral reward
+    if await is_served_fn(referred_user_id):
+        return {"status": "existing_user"}
+
+    # Prevent a user from being referred more than once
     existing = await referralsdb.find_one({"referred_user_id": referred_user_id})
     if existing:
         return {"status": "duplicate"}
+
     await referralsdb.insert_one({
         "referred_user_id": referred_user_id,
         "referrer_user_id": referrer_user_id,
+        "display_name": display_name,
         "status": "pending",
         "created_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "completed_at": None,
@@ -544,6 +580,41 @@ async def get_top_referrers(limit: int = 10) -> List[dict]:
     async for doc in referralsdb.aggregate(pipeline):
         results.append({"user_id": doc["_id"], "successful_count": doc["successful_count"]})
     return results
+
+
+async def get_referral_list_page(
+    user_id: int,
+    page: int = 0,
+    per_page: int = REFERRAL_LIST_PER_PAGE,
+) -> dict:
+    """Return a paginated page of referrals for a referrer.
+
+    Returns a dict with keys:
+      referrals   – list of referral documents for the requested page.
+      total       – total number of referrals for this referrer.
+      page        – normalised (clamped) page index actually used.
+      total_pages – total number of pages (always ≥ 1).
+      per_page    – page size used.
+    """
+    total = await referralsdb.count_documents({"referrer_user_id": user_id})
+    total_pages = max(1, (total + per_page - 1) // per_page)
+    page = max(0, min(page, total_pages - 1))
+    skip = page * per_page
+    results = []
+    async for doc in (
+        referralsdb.find({"referrer_user_id": user_id})
+        .sort("created_at", -1)
+        .skip(skip)
+        .limit(per_page)
+    ):
+        results.append(doc)
+    return {
+        "referrals": results,
+        "total": total,
+        "page": page,
+        "total_pages": total_pages,
+        "per_page": per_page,
+    }
 
 
 # ── Streaks ───────────────────────────────────────────────────────────

@@ -7,8 +7,10 @@ from urllib.parse import quote
 from XbirrBot.utils.database import (
     complete_referral,
     get_referral_info,
+    get_referral_list_page,
     get_referral_stats,
     get_top_referrers,
+    is_served_user,
     record_referral,
     update_streak_activity,
 )
@@ -16,6 +18,7 @@ from XbirrBot.utils.database import (
 _log = logging.getLogger(__name__)
 
 XCOIN_REFERRAL_REWARD = 5
+REFERRAL_LIST_PER_PAGE = 10
 
 try:
     from pyrogram import filters
@@ -58,19 +61,26 @@ def build_referral_home_keyboard(user_id: int) -> "InlineKeyboardMarkup":
     return InlineKeyboardMarkup(
         [
             top_row,
-            [InlineKeyboardButton("📊 My referral list", callback_data="referral_list")],
+            [InlineKeyboardButton("📊 My referral list", callback_data="referral_list_0")],
             [InlineKeyboardButton("🔙 Main menu", callback_data="start_back")],
         ]
     )
 
 
-def build_referral_list_keyboard() -> "InlineKeyboardMarkup":
-    return InlineKeyboardMarkup(
-        [
-            [InlineKeyboardButton("🔄 Refresh", callback_data="referral_list")],
-            [InlineKeyboardButton("🔙 Referrals", callback_data="referral_main")],
-        ]
-    )
+def build_referral_list_keyboard(page: int = 0, total_pages: int = 1) -> "InlineKeyboardMarkup":
+    """Build the referral-list keyboard with pagination navigation."""
+    nav_row = []
+    if page > 0:
+        nav_row.append(InlineKeyboardButton("◀ Prev", callback_data=f"referral_list_{page - 1}"))
+    if page < total_pages - 1:
+        nav_row.append(InlineKeyboardButton("Next ▶", callback_data=f"referral_list_{page + 1}"))
+
+    rows = []
+    if nav_row:
+        rows.append(nav_row)
+    rows.append([InlineKeyboardButton("🔄 Refresh", callback_data=f"referral_list_{page}")])
+    rows.append([InlineKeyboardButton("🔙 Referrals", callback_data="referral_main")])
+    return InlineKeyboardMarkup(rows)
 
 
 # ── Service functions ────────────────────────────────────────────────
@@ -116,25 +126,35 @@ async def get_referral_home_text(
     )
 
 
-async def _default_get_referral_list(user_id: int) -> list:
-    from XbirrBot.utils.database.database import referralsdb
-
-    results = []
-    async for doc in referralsdb.find({"referrer_user_id": user_id}).sort("created_at", -1):
-        results.append(doc)
-    return results
+async def _default_get_referral_list_page(user_id: int, page: int, per_page: int) -> dict:
+    return await get_referral_list_page(user_id, page=page, per_page=per_page)
 
 
 async def get_referral_list_text(
     user_id: int,
-    referrals_fn=_default_get_referral_list,
-) -> str:
-    referrals = await referrals_fn(user_id)
-    if not referrals:
-        return "📊 Your Referrals\n\nNo referrals yet. Share your link to start earning!"
+    page: int = 0,
+    get_page_fn=None,
+) -> tuple:
+    """Return (text, page, total_pages) for the referral list at the given page."""
+    if get_page_fn is None:
+        get_page_fn = _default_get_referral_list_page
 
-    lines = ["📊 Your Referrals\n"]
-    for i, ref in enumerate(referrals, 1):
+    result = await get_page_fn(user_id, page, REFERRAL_LIST_PER_PAGE)
+    referrals = result["referrals"]
+    total = result["total"]
+    total_pages = result["total_pages"]
+    page = result["page"]
+
+    if total == 0:
+        return (
+            "📊 Your Referrals\n\nNo referrals yet. Share your link to start earning!",
+            0,
+            1,
+        )
+
+    start_idx = page * REFERRAL_LIST_PER_PAGE + 1
+    lines = [f"📊 Your Referrals  (Page {page + 1}/{total_pages} · Total: {total})\n"]
+    for i, ref in enumerate(referrals, start_idx):
         name = ref.get("display_name") or f"User {ref.get('referred_user_id', '?')}"
         created_at = ref.get("created_at", "")
         try:
@@ -150,23 +170,83 @@ async def get_referral_list_text(
         lines.append(f"{i}. {name}  │ Joined {date_str}  │ {status_str}")
 
     lines.append(f"\nPending users: need to make ≥5 ETB payment to unlock reward.")
-    return "\n".join(lines)
+    return "\n".join(lines), page, total_pages
 
 
 # ── Deep-link handler ────────────────────────────────────────────────
 
 
-async def handle_referral_start(client, message, referrer_id_str: str) -> None:
-    """Called from /start handler when param starts with 'ref_'."""
+async def handle_referral_start(
+    client,
+    message,
+    referrer_id_str: str,
+    is_served_fn=None,
+    record_referral_fn=None,
+) -> None:
+    """Called from /start handler when param starts with 'ref_'.
+
+    Skips recording when:
+    • The referral code is invalid / non-integer.
+    • The user is referring themselves.
+    • The clicking user already has an account (existing user).
+    • The clicking user was already referred by someone else.
+    """
+    if is_served_fn is None:
+        is_served_fn = is_served_user
+    if record_referral_fn is None:
+        record_referral_fn = record_referral
+
     try:
         referrer_id = int(referrer_id_str)
     except (ValueError, TypeError):
+        _log.debug("Referral ignored: invalid referrer_id %r", referrer_id_str)
         return
 
     user_id = message.from_user.id
-    result = await record_referral(user_id, referrer_id)
-    if result["status"] == "recorded":
-        _log.info("Referral recorded: referred=%s referrer=%s", user_id, referrer_id)
+
+    # Reject self-referral early (before any DB call)
+    if user_id == referrer_id:
+        _log.debug("Referral ignored: self-referral user_id=%s", user_id)
+        return
+
+    # Existing users are not eligible for the referral reward
+    if await is_served_fn(user_id):
+        _log.debug(
+            "Referral ignored: user %s already exists (existing_user), referrer=%s",
+            user_id,
+            referrer_id,
+        )
+        return
+
+    # Build display name from Telegram profile
+    user = message.from_user
+    display_name = (
+        f"{user.first_name} {user.last_name}".strip()
+        if user.last_name
+        else user.first_name or f"User {user_id}"
+    )
+
+    result = await record_referral_fn(
+        user_id,
+        referrer_id,
+        display_name=display_name,
+        is_served_fn=is_served_fn,
+    )
+    status = result["status"]
+    if status == "recorded":
+        _log.info(
+            "Referral recorded: referred=%s (%r) referrer=%s",
+            user_id,
+            display_name,
+            referrer_id,
+        )
+    else:
+        _log.debug(
+            "Referral not recorded: referred=%s referrer=%s status=%s",
+            user_id,
+            referrer_id,
+            status,
+        )
 
 
 # ── Pyrogram handlers ────────────────────────────────────────────────
@@ -191,12 +271,13 @@ if app is not None:
         keyboard = build_referral_home_keyboard(user_id)
         await callback_query.edit_message_text(text, reply_markup=keyboard)
 
-    @app.on_callback_query(filters.regex("^referral_list$"))
+    @app.on_callback_query(filters.regex("^referral_list_(\\d+)$"))
     async def referral_list_callback(client, callback_query):
         user_id = callback_query.from_user.id
         await callback_query.answer()
-        text = await get_referral_list_text(user_id)
-        keyboard = build_referral_list_keyboard()
+        page = int(callback_query.data.split("_")[-1])
+        text, page, total_pages = await get_referral_list_text(user_id, page=page)
+        keyboard = build_referral_list_keyboard(page=page, total_pages=total_pages)
         await callback_query.edit_message_text(text, reply_markup=keyboard)
 
     @app.on_callback_query(filters.regex("^referral_back$"))
