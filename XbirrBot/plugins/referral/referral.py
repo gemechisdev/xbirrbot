@@ -18,12 +18,19 @@ XCOIN_REFERRAL_REWARD = 5
 
 try:
     from pyrogram import filters
-    from pyrogram.types import CopyTextButton, InlineKeyboardButton, InlineKeyboardMarkup
+    from pyrogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
     from XbirrBot import app
 except (ImportError, ModuleNotFoundError):
     app = None
     _log.warning("Pyrogram not available; referral handlers are not registered.")
+
+# CopyTextButton is only available in newer versions of pyrogram/pyrotgfork;
+# keep it optional so handler registration is never blocked by a missing type.
+try:
+    from pyrogram.types import CopyTextButton as _CopyTextButton
+except (ImportError, ModuleNotFoundError):
+    _CopyTextButton = None
 
 
 # ── Keyboard builders ────────────────────────────────────────────────
@@ -36,12 +43,17 @@ def build_referral_home_keyboard(user_id: int) -> "InlineKeyboardMarkup":
         "&text=🎲 Join xbirr — Ethiopia's gaming bot! Win real birr."
         " Get +5 XCoins free when you play your first entry!"
     )
+    share_btn = InlineKeyboardButton("📤 Share link", url=share_url)
+    if _CopyTextButton is not None:
+        top_row = [
+            InlineKeyboardButton("📋 Copy link", copy_text=_CopyTextButton(text=referral_link)),
+            share_btn,
+        ]
+    else:
+        top_row = [share_btn]
     return InlineKeyboardMarkup(
         [
-            [
-                InlineKeyboardButton("📋 Copy link", copy_text=CopyTextButton(text=referral_link)),
-                InlineKeyboardButton("📤 Share link", url=share_url),
-            ],
+            top_row,
             [InlineKeyboardButton("📊 My referral list", callback_data="referral_list")],
             [InlineKeyboardButton("🔙 Main menu", callback_data="start_back")],
         ]
