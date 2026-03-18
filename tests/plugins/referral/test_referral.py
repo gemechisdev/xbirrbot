@@ -231,6 +231,30 @@ def test_build_referral_home_keyboard_copy_text_button():
     assert "99999" in share_btn.url
 
 
+def test_build_referral_home_keyboard_share_url_is_encoded():
+    """Share link URL must have no raw spaces or unencoded special characters."""
+    from pyrogram.types import InlineKeyboardMarkup
+
+    mod = _load_referral_module()
+    kb = mod.build_referral_home_keyboard(42)
+
+    share_row = next(
+        (row for row in kb.inline_keyboard if any("Share link" in b.text for b in row)),
+        None,
+    )
+    assert share_row is not None, "'Share link' button not found"
+    share_btn = next(b for b in share_row if "Share link" in b.text)
+
+    url = share_btn.url
+    assert url is not None
+    # No raw spaces allowed in the URL
+    assert " " not in url, f"Share URL contains unencoded space: {url!r}"
+    # The text parameter must appear and be encoded (no em dash literal)
+    assert "—" not in url, f"Share URL contains unencoded em dash: {url!r}"
+    # Must still contain the user id encoded somewhere
+    assert "42" in url
+
+
 def test_build_referral_home_keyboard_link_uses_https():
     """Referral link in text must use https:// prefix for auto-linking in Telegram."""
     mod = _load_referral_module()

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import logging
 from datetime import datetime, timezone
+from urllib.parse import quote
 
 from XbirrBot.utils.database import (
     complete_referral,
@@ -38,10 +39,13 @@ except (ImportError, ModuleNotFoundError):
 
 def build_referral_home_keyboard(user_id: int) -> "InlineKeyboardMarkup":
     referral_link = f"https://t.me/xbirrbot?start=ref_{user_id}"
-    share_url = (
-        f"tg://msg_url?url=https%3A%2F%2Ft.me%2Fxbirrbot%3Fstart%3Dref_{user_id}"
-        "&text=🎲 Join xbirr — Ethiopia's gaming bot! Win real birr."
+    _share_text = (
+        "🎲 Join xbirr — Ethiopia's gaming bot! Win real birr."
         " Get +5 XCoins free when you play your first entry!"
+    )
+    share_url = (
+        f"tg://msg_url?url={quote(referral_link, safe='')}"
+        f"&text={quote(_share_text, safe='')}"
     )
     share_btn = InlineKeyboardButton("📤 Share link", url=share_url)
     if _CopyTextButton is not None:
