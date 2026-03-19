@@ -1,18 +1,17 @@
+"""Number Guess game plugin — queue-based matchmaking, invite, and payout logic."""
 from __future__ import annotations
 
 import asyncio
-import logging
 import random
 import secrets
 import time
 
+from XbirrBot.logging import LOGGER
 from XbirrBot.utils.database import (
     add_user_transaction,
     adjust_user_balances,
     get_user_profile,
 )
-
-_log = logging.getLogger(__name__)
 
 try:
     from pyrogram import filters
@@ -26,7 +25,6 @@ try:
     from XbirrBot import app
 except (ImportError, ModuleNotFoundError):
     app = None
-    _log.warning("Pyrogram not available; Number Guess handlers are not registered.")
 
 # ---------------------------------------------------------------------------
 # Game configuration
@@ -648,7 +646,7 @@ if app is not None:
                 sent_opp = await client.send_message(opponent_id, opp_msg)
                 game["messages"][opponent_id] = sent_opp.id
             except Exception as exc:
-                _log.warning("Could not notify opponent %s: %s", opponent_id, exc)
+                LOGGER(__name__).warning("Could not notify opponent %s: %s", opponent_id, exc)
             game["timeout_task"] = asyncio.create_task(_ng_timeout_task(client, game_id))
             return
         await callback_query.answer("Added to queue!")
@@ -886,7 +884,7 @@ if app is not None:
             else:
                 await client.send_message(opponent_id, opp_msg)
         except Exception as exc:
-            _log.warning("Could not notify opponent %s: %s", opponent_id, exc)
+            LOGGER(__name__).warning("Could not notify opponent %s: %s", opponent_id, exc)
 
     async def _ng_timeout_task(client, game_id: str) -> None:
         """Wait NG_GUESS_TIMEOUT seconds, then forfeit any player who hasn't guessed."""
@@ -906,7 +904,7 @@ if app is not None:
             try:
                 await client.send_message(user_id, msg)
             except Exception as exc:
-                _log.warning("Timeout notify failed for %s: %s", user_id, exc)
+                LOGGER(__name__).warning("Timeout notify failed for %s: %s", user_id, exc)
 
         if not a_guessed and not b_guessed:
             await double_forfeit_ng_game(game_id, notify_user_fn=_notify)
@@ -960,12 +958,12 @@ if app is not None:
             sent_friend = await message.reply_text(msg_friend)
             game["messages"][user.id] = sent_friend.id
         except Exception as exc:
-            _log.warning("Could not send game start to %s: %s", user.id, exc)
+            LOGGER(__name__).warning("Could not send game start to %s: %s", user.id, exc)
 
         try:
             sent_inviter = await client.send_message(inviter_id, msg_inviter)
             game["messages"][inviter_id] = sent_inviter.id
         except Exception as exc:
-            _log.warning("Could not notify inviter %s: %s", inviter_id, exc)
+            LOGGER(__name__).warning("Could not notify inviter %s: %s", inviter_id, exc)
 
         game["timeout_task"] = asyncio.create_task(_ng_timeout_task(client, game_id))

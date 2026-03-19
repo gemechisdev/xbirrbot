@@ -6,17 +6,26 @@ from pyrogram.types import InlineKeyboardButton, InlineKeyboardMarkup, Message
 from XbirrBot import app
 from XbirrBot.plugins.bot.start_helpers import (
     build_start_text,
+    get_cached_bot_username,
     is_valid_cbe_account_number,
     is_valid_telebirr_number,
 )
-from XbirrBot.utils.database import add_served_user, is_served_user
-from XbirrBot.utils.decorators.language import LanguageStart
+from XbirrBot.plugins.state_registry import (
+    ONBOARDING_PAYOUT_STATE,
+    ONBOARDING_STATE_TTL_SECONDS,
+    PROFILE_EDIT_STATE,
+    WALLET_FLOW_STATE,
+)
+from XbirrBot.utils.database import (
+    add_served_user,
+    get_lang,
+    is_served_user,
+    update_user_payment_method,
+)
+from XbirrBot.utils.decorators.language import LanguageStart, languageCB
+from XbirrBot.logging import LOGGER
 from config import START_IMG_URL, SUPPORT_CHAT
-
-
-ONBOARDING_PAYOUT_STATE = {}
-ONBOARDING_PAYOUT_DATA = {}
-ONBOARDING_STATE_TTL_SECONDS = 3600
+from strings import get_string
 
 
 def cleanup_onboarding_state():
@@ -138,7 +147,7 @@ async def start_private(client, message: Message, _):
 
             await handle_referral_start(client, message, param[4:])
 
-    bot_username = (await client.get_me()).username
+    bot_username = await get_cached_bot_username(client)
     user_id = message.from_user.id
     is_new_user = not await is_served_user(user_id)
 
@@ -147,6 +156,7 @@ async def start_private(client, message: Message, _):
 
     keyboard = build_main_keyboard(bot_username, is_new_user=is_new_user)
     text = build_start_text(
+        _,
         is_new_user=is_new_user,
         user_name=message.from_user.first_name,
         bot_mention=app.mention,
@@ -171,16 +181,15 @@ async def start_group(client, message: Message, _):
 
 
 @app.on_callback_query(filters.regex("^onboard_"))
-async def onboarding_callback(client, callback_query):
+@languageCB
+async def onboarding_callback(client, callback_query, _):
     cleanup_onboarding_state()
     data = callback_query.data
     user_id = callback_query.from_user.id
 
     if data == "onboard_payout":
         await callback_query.edit_message_text(
-            "📲 <b>Set up your payout method</b>\n\n"
-            "Choose your preferred method below.\n"
-            "You can add or change both later in 👤 Profile.",
+            _["onboard_1"],
             reply_markup=build_payout_method_keyboard(),
         )
         return
@@ -191,9 +200,7 @@ async def onboarding_callback(client, callback_query):
             "updated_at": time.time(),
         }
         await callback_query.edit_message_text(
-            "💳 <b>Enter your Telebirr number</b>\n"
-            "Format: 09XXXXXXXX or +2519XXXXXXXX\n\n"
-            "Send the number as a message now, or tap Skip.",
+            _["onboard_2"],
             reply_markup=InlineKeyboardMarkup(
                 [
                     [
@@ -219,9 +226,7 @@ async def onboarding_callback(client, callback_query):
             "updated_at": time.time(),
         }
         await callback_query.edit_message_text(
-            "🏦 <b>Enter your CBE account number</b>\n"
-            "Format: 13-digit account number\n\n"
-            "Send the account number as a message now, or tap Skip.",
+            _["onboard_3"],
             reply_markup=InlineKeyboardMarkup(
                 [
                     [
@@ -243,10 +248,9 @@ async def onboarding_callback(client, callback_query):
 
     if data == "onboard_skip":
         ONBOARDING_PAYOUT_STATE.pop(user_id, None)
-        await callback_query.answer("Setup skipped")
+        await callback_query.answer(_["onboard_5"])
         await callback_query.edit_message_text(
-            "✅ <b>You're all set!</b>\n\n"
-            "You can link your Telebirr/CBE payout method anytime from 👤 Profile.",
+            _["onboard_4"],
             reply_markup=InlineKeyboardMarkup(
                 [[InlineKeyboardButton("🔙 Back to start", callback_data="start_back")]]
             ),
@@ -269,50 +273,44 @@ async def onboarding_payout_input(client, message: Message):
 
     value = message.text.strip()
 
+    # Resolve language for user-facing replies.
+    try:
+        lang = await get_lang(message.chat.id)
+        _ = get_string(lang)
+    except Exception as e:
+        LOGGER(__name__).error(f"Language lookup error in onboarding_payout_input: {e}")
+        _ = get_string("en")
+
     if selected_method == "telebirr":
         if not is_valid_telebirr_number(value):
-            return await message.reply_text(
-                "⚠️ Invalid format. Enter a valid Ethiopian number (09XXXXXXXX or +2519XXXXXXXX)."
-            )
-        ONBOARDING_PAYOUT_DATA[user_id] = {"telebirr": value.replace(" ", "")}
+            return await message.reply_text(_["onboard_6"])
+        clean_value = value.replace(" ", "")
+        await update_user_payment_method(user_id, "telebirr", clean_value)
         ONBOARDING_PAYOUT_STATE.pop(user_id, None)
-        return await message.reply_text(
-            f"✅ Telebirr linked: <code>{value.replace(' ', '')}</code>\n"
-            "You can change this anytime in 👤 Profile."
-        )
+        return await message.reply_text(_["onboard_7"].format(clean_value))
 
     if selected_method == "cbe":
         if not is_valid_cbe_account_number(value):
-            return await message.reply_text(
-                "⚠️ CBE account numbers are 13 digits. Please check and try again."
-            )
-        ONBOARDING_PAYOUT_DATA[user_id] = {"cbe": value.replace(" ", "")}
+            return await message.reply_text(_["onboard_8"])
+        clean_value = value.replace(" ", "")
+        await update_user_payment_method(user_id, "cbe", clean_value)
         ONBOARDING_PAYOUT_STATE.pop(user_id, None)
-        return await message.reply_text(
-            f"✅ CBE account linked: <code>{value.replace(' ', '')}</code>\n"
-            "You can change this anytime in 👤 Profile."
-        )
+        return await message.reply_text(_["onboard_9"].format(clean_value))
 
 
 @app.on_callback_query(filters.regex("start_back"))
-async def start_back_callback(client, callback_query):
+@languageCB
+async def start_back_callback(client, callback_query, _):
     user_id = callback_query.from_user.id
     ONBOARDING_PAYOUT_STATE.pop(user_id, None)
-
-    from XbirrBot.plugins.wallet.state import WALLET_FLOW_STATE
     WALLET_FLOW_STATE.pop(user_id, None)
-
-    from XbirrBot.plugins.bot.profile import PROFILE_EDIT_STATE
     PROFILE_EDIT_STATE.pop(user_id, None)
 
-    bot_username = (await client.get_me()).username
+    bot_username = await get_cached_bot_username(client)
     keyboard = build_main_keyboard(bot_username)
 
     await callback_query.edit_message_text(
-        text=(
-            "👋 <b>Welcome to xbirr!</b>\n\n"
-            "Win real birr in games and lottery, right inside Telegram. 🇪🇹"
-        ),
+        text=_["onboard_back"],
         reply_markup=keyboard,
     )
 

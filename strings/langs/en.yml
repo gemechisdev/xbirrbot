@@ -9,9 +9,12 @@ help_1: "📊 <b><u>General Commands</u></b>\n\n/start — Start the bot\n/help 
 help_2: "🔐 <b><u>Sudo Commands</u></b>\n\n/broadcast — Broadcast a message\n/send — Send message to a chat\n/react — React to a message\n/blacklistchat — Blacklist a chat\n/whitelistchat — Whitelist a chat\n/blacklistedchat — List blacklisted chats\n/block — Block a user\n/unblock — Unblock a user\n/blockedusers — List blocked users\n/logs — Get bot logs\n/logger — Toggle logging\n/maintenance — Toggle maintenance mode\n/restart — Restart the bot\n/concurrent — Task stats\n/sudolist — List sudo users\n/addsudo — Add a sudo user\n/delsudo — Remove a sudo user"
 help_3: "⚙️ <b><u>Settings</u></b>\n\n/language — Change bot language\n/settings — Open settings panel"
 help_4: "ℹ️ <b><u>About</u></b>\n\n/alive — Check if bot is online\n/stats — View bot statistics\n/concurrent — Concurrent task stats"
+help_5: "💰 <b><u>Wallet Commands</u></b>\n\n/wallet — Open your wallet\n/deposit — Deposit ETB\n/withdraw — Withdraw ETB\n/balance — Check ETB & XCoin balance"
+help_6: "🎲 <b><u>Games Commands</u></b>\n\n/games — Browse available games\n/lottery — Join a lottery pool\n/xo — Play Tic-Tac-Toe (5 ETB)\n/rps — Play Rock-Paper-Scissors (5 ETB)\n/numberguess — Play Number Guess (5 ETB)"
 
 # ─── Ping ────────────────────────────────────────────────────
 ping_1: "🏓 <b>Pong!</b>\n\n<b>Response time:</b> <code>{0}ms</code>"
+ping_2: "⏳ Pinging…"
 
 # ─── Settings ────────────────────────────────────────────────
 settings_1: "⚙️ <b>Settings for {0}</b>"
@@ -22,6 +25,7 @@ error_1: "💀 Oops, something broke while processing your request.\n\nException
 
 # ─── General (used by decorators) ────────────────────────────
 general_1: "🤔 Reply to a user's message or give me a username/user ID."
+general_2: "🤔 User not found."
 general_3: "🤖 You're sending commands as an anonymous admin. Please send as yourself to use admin commands."
 general_4: "🔒 You need admin rights to use this command."
 
@@ -90,9 +94,6 @@ broad_1: "📢 Broadcasting started…"
 broad_2: "<b>Usage:</b>\n\n/broadcast [message or reply to a message]"
 broad_3: "✅ Broadcasted to {0} chats with {1} pins."
 broad_4: "✅ Broadcasted to {0} users."
-broad_5: "📢 Starting assistant broadcast…"
-broad_6: "➻ Assistant broadcast:\n\n"
-broad_7: "✅ Assistant {0} broadcasted in {1} chats."
 broad_8: "🤔 Give me something to broadcast!"
 
 # ─── Server / Restart / Logs ─────────────────────────────────
@@ -120,3 +121,153 @@ BACK_PAGE: "◁"
 
 # ─── Maintenance fallback ───────────────────────────────────
 maintenance_1: "🔧 {0} is under maintenance, try again after few moments.\nBot ID = {1}"
+
+# ─── Help (additional) ───────────────────────────────────────
+help_menu_title: "📚 <b>{0} — Help Menu</b>\n\nChoose a category below to get started."
+help_group_msg: "Tap below to see the help menu in private chat."
+help_not_found: "Help text not available."
+
+# ─── Alive ───────────────────────────────────────────────────
+alive_1: "✅ <b>{0}</b> is alive!\n\n<b>Uptime:</b> <code>{1}</code>"
+
+# ─── Info ────────────────────────────────────────────────────
+info_1: "<b>ℹ️ User Info</b>\n\n"
+info_2: "<b>First name:</b> {0}\n"
+info_3: "<b>Last name:</b> {0}\n"
+info_4: "<b>User ID:</b> <code>{0}</code>\n"
+info_5: "<b>Username:</b> @{0}\n"
+info_6: "<b>User link:</b> <a href='tg://user?id={0}'>Link</a>\n"
+info_7: "<b>Is bot:</b> Yes\n"
+info_8: "<b>Premium:</b> Yes\n"
+info_9: "❌ User not found."
+info_10: "Reply to a user or provide a user ID/username."
+
+# ─── Ask ─────────────────────────────────────────────────────
+ask_1: "⚠️ AI API is not configured. Set <code>AI_API_TOKEN</code> to enable this feature."
+ask_2: "<b>Usage:</b> <code>/ask [your question]</code>"
+ask_3: "🤔 Thinking…"
+ask_4: "❌ Error: <code>{0}</code>"
+
+# ─── ID ──────────────────────────────────────────────────────
+id_1: "👤 <b>User:</b> {0}\n🆔 <b>User ID:</b> <code>{1}</code>"
+id_2: "👤 <b>Your ID:</b> <code>{0}</code>\n💬 <b>Chat ID:</b> <code>{1}</code>"
+id_3: "💬 <b>Chat ID:</b> <code>{0}</code>"
+
+# ─── Concurrent Stats ────────────────────────────────────────
+concurrent_stats_1: "⚡ <b>Concurrent Task Stats</b>\n\n<b>Active tasks:</b> <code>{0}</code>\n<b>Total commands processed:</b> <code>{1}</code>\n<b>Max concurrent:</b> <code>{2}</code>"
+concurrent_stats_2: "\n<b>Command breakdown:</b>\n"
+concurrent_stats_3: "  • <code>{0}</code>: {1}\n"
+
+# ─── Onboarding ──────────────────────────────────────────────
+onboard_1: "📲 <b>Set up your payout method</b>\n\nChoose your preferred method below.\nYou can add or change both later in 👤 Profile."
+onboard_2: "💳 <b>Enter your Telebirr number</b>\nFormat: 09XXXXXXXX or +2519XXXXXXXX\n\nSend the number as a message now, or tap Skip."
+onboard_3: "🏦 <b>Enter your CBE account number</b>\nFormat: 13-digit account number\n\nSend the account number as a message now, or tap Skip."
+onboard_4: "✅ <b>You're all set!</b>\n\nYou can link your Telebirr/CBE payout method anytime from 👤 Profile."
+onboard_5: "Setup skipped"
+onboard_6: "⚠️ Invalid format. Enter a valid Ethiopian number (09XXXXXXXX or +2519XXXXXXXX)."
+onboard_7: "✅ Telebirr linked: <code>{0}</code>\nYou can change this anytime in 👤 Profile."
+onboard_8: "⚠️ CBE account numbers are 13 digits. Please check and try again."
+onboard_9: "✅ CBE account linked: <code>{0}</code>\nYou can change this anytime in 👤 Profile."
+onboard_back: "👋 <b>Welcome to xbirr!</b>\n\nWin real birr in games and lottery, right inside Telegram. 🇪🇹"
+
+# ─── Start (welcome text) ────────────────────────────────────
+start_new: "🎉 <b>Welcome to xbirr!</b>\nወደ xbirr እንኳን ደህና መጡ!\n\n💸 Pay via Telebirr or CBE\n🎲 Play games or join lottery\n🏆 Win real birr or collect XCoins\n\n💡 Linking your Telebirr/CBE payout method is optional — you can skip now and add it later in Profile."
+start_return: "👋 <b>Welcome back, {0}!</b>\n\n🎯 Ready for your next xbirr round?\nUse /help for commands and tips from {1}."
+
+# ─── Games lobby ────────────────────────────────────────────
+games_lobby: "🎲 <b>xbirr Games</b>\n\nChoose a game:\n\n🏆 <b>Prize breakdown (all games)</b>\n• Random match win: 9 ETB\n• Friend invite win: 8 ETB cash or 10 XCoins 🪙\n• Draw: 4.50 ETB each (or 5 🪙)\n• Loss cashback: +0.50 ETB auto"
+games_xo_btn: "🔴 XO (Tic-Tac-Toe)"
+games_rps_btn: "✂️ Rock-Paper-Scissors"
+games_ng_btn: "🔢 Number Guess (1–100)"
+games_soon_btn: "🚧 More games soon…"
+games_main_menu_btn: "🔙 Main menu"
+games_coming_soon_alert: "🚧 Coming soon! Stay tuned."
+
+# ─── Lottery lobby ──────────────────────────────────────────
+lottery_lobby_title: "🎟 <b>xbirr Lottery</b>\n\nActive pools:"
+lottery_pool_row: "🟢 {0} │ {1} players │ Pot: {2:.2f} ETB │ Closes {3}"
+lottery_join_btn_5: "Join 5 ETB Pool"
+lottery_join_btn_10: "Join 10 ETB Pool"
+lottery_join_btn_25: "Join 25 ETB Pool"
+lottery_my_tickets_btn: "🎫 My Tickets"
+lottery_past_results_btn: "📜 Past Results"
+lottery_rules_btn: "📋 Rules"
+lottery_back_games_btn: "🔙 Games"
+lottery_main_menu_btn: "🏠 Main menu"
+lottery_join_header: "🎟 <b>{0}</b>\n\nPot now: {1:.2f} ETB\nAfter you: {2:.2f} ETB\nDraw time: {3}\n\nMinimum {4} players required.\nMax {5} tickets per user per draw."
+lottery_pay_etb_btn: "💵 Pay with ETB"
+lottery_pay_xcoin_btn: "🪙 Pay with XCoin"
+lottery_back_lobby_btn: "🔙 Lottery lobby"
+lottery_ticket_confirmed: "🎟 You're in! Ticket #{0}\n{1} │ Pot: {2:.2f} ETB │ {3} players\nDraw: {4}\n\nGood luck! 🍀"
+lottery_add_ticket_btn: "➕ Add another ticket (+{0:.0f} ETB)"
+lottery_my_tickets_btn2: "🎫 My tickets"
+lottery_active_tickets_none: "🎫 <b>Active Tickets</b>\n\nYou don't have active tickets yet."
+lottery_active_tickets_header: "🎫 <b>Active Tickets</b>\n\n"
+lottery_results_header: "📜 <b>Past Lottery Results</b>"
+lottery_results_cancelled: "{0} — Cancelled (under {1} players)"
+lottery_results_winner: "{0} — Winner ticket #{1} │ Prize: {2:.2f} ETB"
+lottery_results_none: "No results yet."
+lottery_rules_text: "📋 <b>Lottery Rules</b>\n\n1) Entry fee paid = 1 ticket. Max {0} tickets per pool per draw.\n2) Draw runs at scheduled time or when admin triggers it.\n3) Minimum {1} players required; otherwise draw is cancelled and refunded.\n4) Prize = 90% of total pot.\n5) Winner is selected randomly using a transparent seed.\n6) Payout is processed and announced by admin."
+lottery_unsupported_pool: "Unsupported pool"
+lottery_ticket_purchased: "Ticket purchased"
+
+# ─── Wallet - Deposit ────────────────────────────────────────
+wallet_deposit_1: "➕ <b>Deposit Funds</b>\n\nMinimum: 5 ETB\nChoose payment method:"
+wallet_deposit_2: "✅ Selected: {0}\n\nSend your TxID now."
+wallet_deposit_3: "Unsupported method"
+wallet_deposit_4: "❌ TxID is too long. Please enter a TxID with at most 64 characters."
+wallet_deposit_5: "❌ Deposit failed due to an internal error. Please try again later."
+wallet_deposit_6: "❌ Deposit verification failed.\nReason: {0}"
+wallet_deposit_7: "✅ Deposit verified!\n\nAmount: {0} ETB\nMethod: {1}\nTxID: {2}\nNew balance: {3} ETB"
+
+# ─── Wallet - Withdraw ────────────────────────────────────────
+wallet_withdraw_1: "⚠️ Minimum withdrawal is 10 ETB. Your balance: {0} ETB."
+wallet_withdraw_2: "⚠️ Please link Telebirr or CBE in your profile first."
+wallet_withdraw_3: "📤 <b>Withdraw Funds</b>\n\nAvailable balance: {0} ETB\nMinimum withdrawal: 10 ETB\n\nEnter amount to withdraw:"
+wallet_withdraw_4: "📤 <b>Confirm Withdrawal</b>\n\nAmount: {0} ETB\nProcessing: within 24 hours\nOnce submitted, this cannot be cancelled."
+wallet_withdraw_5: "Unsupported method"
+wallet_withdraw_6: "Withdrawal session expired. Try again."
+wallet_withdraw_7: "Internal error. Please try again."
+wallet_withdraw_8: "❌ Withdrawal failed due to an internal error. Please try again later."
+wallet_withdraw_9: "✅ Withdrawal request submitted!\n\nAmount: {0} ETB\nMethod: {1} {2}\nReference: {3}\n\nAdmin will process within 24 hours.\nRemaining balance: {4} ETB"
+wallet_withdraw_10: "Withdrawal requested"
+wallet_profile_error: "❌ Could not load your profile. Please try again later."
+
+# ─── Wallet - Exchange (XCoin) ────────────────────────────────
+wallet_exchange_1: "💱 <b>Exchange</b>\n\nRate: {0} XCoins = 1 ETB\n\nChoose conversion direction:"
+wallet_exchange_2: "🪙 <b>XCoin → ETB</b>\n\nRate: {0} XCoins = 1 ETB\nMinimum: more than {1} XCoins\n\nYour XCoin balance: <b>{2} 🪙</b>\n\nEnter the amount of XCoins to convert:"
+wallet_exchange_3: "💵 <b>ETB → XCoin</b>\n\nRate: 1 ETB = {0} XCoins\nMinimum: more than {1} ETB\n\nYour ETB balance: <b>{2} ETB</b>\n\nEnter the amount of ETB to convert:"
+wallet_exchange_4: "⚠️ Please enter a valid number."
+wallet_exchange_5: "✅ <b>Conversion successful!</b>\n\nSpent: {0} XCoins 🪙\nReceived: {1} ETB\n\nNew XCoin balance: {2} 🪙\nNew ETB balance: {3} ETB"
+wallet_exchange_6: "✅ <b>Conversion successful!</b>\n\nSpent: {0} ETB\nReceived: {1} XCoins 🪙\n\nNew ETB balance: {2} ETB\nNew XCoin balance: {3} 🪙"
+
+# ─── Wallet - Shared buttons ──────────────────────────────────
+wallet_btn_telebirr: "💳 Telebirr"
+wallet_btn_cbe: "🏦 CBE"
+wallet_btn_cancel: "❌ Cancel"
+wallet_btn_back: "🔙 Back"
+wallet_btn_main: "🔙 Wallet"
+wallet_btn_send_telebirr: "💳 Send to Telebirr"
+wallet_btn_send_cbe: "🏦 Send to CBE"
+wallet_btn_xcoin_to_etb: "🪙 XCoin → ETB"
+wallet_btn_etb_to_xcoin: "💵 ETB → XCoin"
+
+# ─── Leaderboard - Buttons ────────────────────────────────────
+lb_btn_weekly: "📅 Weekly board"
+lb_btn_monthly: "🗓 Monthly King/Queen"
+lb_btn_streak: "🎯 My streak"
+lb_btn_claim_bonus: "🎁 Claim daily bonus"
+lb_btn_claim_today: "🎁 Claim today's bonus"
+lb_btn_main_menu: "🔙 Main menu"
+lb_btn_leaderboard: "🔙 Leaderboard"
+lb_btn_back: "🔙 Back"
+lb_error: "⚠️ Could not process your request. Please try again later."
+
+# ─── Referral ─────────────────────────────────────────────────
+referral_share_text: "🎲 Join xbirr — Ethiopia's gaming bot! Win real birr. Get +5 XCoins free when you play your first entry!"
+referral_bonus_notif: "🎉 Referral bonus unlocked!\n\nYour first deposit was confirmed.\nYou've been awarded <b>+{0} 🪙 XCoins</b> as a welcome bonus from your referrer!"
+referral_bonus_notif_referrer: "🎉 Your referral paid off!\n\n<b>{0}</b> made their first deposit.\nYou've earned <b>+{1} 🪙 XCoins</b> as a referral reward!"
+referral_error: "⚠️ Could not complete referral. Please contact support."
+
+# ─── System / Error messages ──────────────────────────────────
+connection_error: "⚠️ Connection error occurred. Please try again in a moment."

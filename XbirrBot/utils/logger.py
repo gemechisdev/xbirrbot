@@ -1,12 +1,8 @@
-import logging
-
 from pyrogram.enums import ParseMode
 
 from XbirrBot import app
 from XbirrBot.utils.database import is_on_off
 from config import LOGGER_ID
-
-logger = logging.getLogger(__name__)
 
 
 async def activity_log(message, action: str):

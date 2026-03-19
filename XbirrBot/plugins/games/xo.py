@@ -1,18 +1,17 @@
+"""XO (Tic-Tac-Toe) game plugin — queue-based matchmaking, invite, and payout logic."""
 from __future__ import annotations
 
-import logging
 import random
 import secrets
 import time
 from datetime import datetime, timezone
 
+from XbirrBot.logging import LOGGER
 from XbirrBot.utils.database import (
     add_user_transaction,
     adjust_user_balances,
     get_user_profile,
 )
-
-_log = logging.getLogger(__name__)
 
 try:
     from pyrogram import filters
@@ -25,7 +24,6 @@ try:
     from XbirrBot import app
 except (ImportError, ModuleNotFoundError):
     app = None
-    _log.warning("Pyrogram not available; XO game handlers are not registered.")
 
 # ---------------------------------------------------------------------------
 # Game configuration
@@ -558,7 +556,7 @@ if app is not None:
                 sent = await client.send_message(opponent_id, msg, reply_markup=keyboard)
                 game["messages"][opponent_id] = sent.id
             except Exception as exc:
-                _log.warning("Could not send game start to %s: %s", opponent_id, exc)
+                LOGGER(__name__).warning("Could not send game start to %s: %s", opponent_id, exc)
         else:
             await callback_query.answer("Joined queue!")
             await callback_query.edit_message_text(
@@ -697,7 +695,7 @@ if app is not None:
                     )
                     game["messages"][opponent_id] = sent.id
             except Exception as exc:
-                _log.warning("Could not notify opponent %s: %s", opponent_id, exc)
+                LOGGER(__name__).warning("Could not notify opponent %s: %s", opponent_id, exc)
 
         elif outcome == "won":
             winner_id = game["winner_user_id"]
@@ -739,7 +737,7 @@ if app is not None:
                 else:
                     await client.send_message(opponent_id, opponent_msg)
             except Exception as exc:
-                _log.warning("Could not notify player %s: %s", opponent_id, exc)
+                LOGGER(__name__).warning("Could not notify player %s: %s", opponent_id, exc)
 
         elif outcome == "draw":
             await payout_xo_result(game_id)
@@ -764,7 +762,7 @@ if app is not None:
                 else:
                     await client.send_message(opponent_id, draw_msg)
             except Exception as exc:
-                _log.warning("Could not notify opponent %s: %s", opponent_id, exc)
+                LOGGER(__name__).warning("Could not notify opponent %s: %s", opponent_id, exc)
 
     async def handle_xo_invite_start(client, message, token: str):
         """Handle a deep-link /start with an xo_ invite token."""
@@ -794,7 +792,7 @@ if app is not None:
             sent_friend = await message.reply_text(msg, reply_markup=keyboard)
             game["messages"][user.id] = sent_friend.id
         except Exception as exc:
-            _log.warning("Could not send game start to %s: %s", user.id, exc)
+            LOGGER(__name__).warning("Could not send game start to %s: %s", user.id, exc)
 
         # Notify the inviter and track their message ID
         inviter_id = (
@@ -806,4 +804,4 @@ if app is not None:
             sent_inviter = await client.send_message(inviter_id, msg, reply_markup=keyboard)
             game["messages"][inviter_id] = sent_inviter.id
         except Exception as exc:
-            _log.warning("Could not notify inviter %s: %s", inviter_id, exc)
+            LOGGER(__name__).warning("Could not notify inviter %s: %s", inviter_id, exc)

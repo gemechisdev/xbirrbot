@@ -1,16 +1,15 @@
+"""Rock-Paper-Scissors game plugin — queue-based matchmaking, invite, and payout logic."""
 from __future__ import annotations
 
-import logging
 import secrets
 import time
 
+from XbirrBot.logging import LOGGER
 from XbirrBot.utils.database import (
     add_user_transaction,
     adjust_user_balances,
     get_user_profile,
 )
-
-_log = logging.getLogger(__name__)
 
 try:
     from pyrogram import filters
@@ -23,7 +22,6 @@ try:
     from XbirrBot import app
 except (ImportError, ModuleNotFoundError):
     app = None
-    _log.warning("Pyrogram not available; RPS game handlers are not registered.")
 
 # ---------------------------------------------------------------------------
 # Game configuration
@@ -597,7 +595,7 @@ if app is not None:
                 sent = await client.send_message(opponent_id, opp_msg, reply_markup=opp_keyboard)
                 game["messages"][opponent_id] = sent.id
             except Exception as exc:
-                _log.warning("Could not send game start to %s: %s", opponent_id, exc)
+                LOGGER(__name__).warning("Could not send game start to %s: %s", opponent_id, exc)
         else:
             await callback_query.answer("Joined queue!")
             await callback_query.edit_message_text(
@@ -783,7 +781,7 @@ if app is not None:
                         opponent_id, f"✂️ <b>Game Over</b>\n\n{opp_msg}"
                     )
             except Exception as exc:
-                _log.warning("Could not notify opponent %s: %s", opponent_id, exc)
+                LOGGER(__name__).warning("Could not notify opponent %s: %s", opponent_id, exc)
 
         elif outcome == "draw":
             your_move = move_a if player_a["user_id"] == user_id else move_b
@@ -808,7 +806,7 @@ if app is not None:
                         opponent_id, f"✂️ <b>Game Over</b>\n\n{draw_msg}"
                     )
             except Exception as exc:
-                _log.warning("Could not notify opponent %s: %s", opponent_id, exc)
+                LOGGER(__name__).warning("Could not notify opponent %s: %s", opponent_id, exc)
 
     async def handle_rps_invite_start(client, message, token: str):
         """Handle a deep-link /start with an rps_ invite token."""
@@ -845,10 +843,10 @@ if app is not None:
             sent_friend = await message.reply_text(msg_friend, reply_markup=keyboard)
             game["messages"][user.id] = sent_friend.id
         except Exception as exc:
-            _log.warning("Could not send game start to %s: %s", user.id, exc)
+            LOGGER(__name__).warning("Could not send game start to %s: %s", user.id, exc)
 
         try:
             sent_inviter = await client.send_message(inviter_id, msg_inviter, reply_markup=keyboard)
             game["messages"][inviter_id] = sent_inviter.id
         except Exception as exc:
-            _log.warning("Could not notify inviter %s: %s", inviter_id, exc)
+            LOGGER(__name__).warning("Could not notify inviter %s: %s", inviter_id, exc)

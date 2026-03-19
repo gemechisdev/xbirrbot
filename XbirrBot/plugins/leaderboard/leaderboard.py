@@ -1,9 +1,21 @@
+"""Leaderboard plugin for XbirrBot.
+
+Provides weekly/monthly ETB leaderboards and a daily streak mechanic:
+
+- **Weekly leaderboard**: ranks players by total ETB won and games played
+  during the current week.
+- **Monthly leaderboard**: ranks players by ETB volume for the current month.
+- **Daily streak**: users earn XCoin bonuses for consecutive days of activity;
+  claiming is idempotent within a calendar day (midnight EAT resets the day).
+  Reward tiers: days 1–3 → +1 🪙, days 4–6 → +3 🪙, day 7+ → +5 🪙 (plus a
+  free 10 ETB lottery ticket on every 7th day).
+"""
 from __future__ import annotations
 
-import logging
 from calendar import month_name
 from datetime import datetime, timezone
 
+from XbirrBot.logging import LOGGER
 from XbirrBot.utils.database import (
     claim_streak_bonus,
     get_monthly_leaderboard,
@@ -15,8 +27,6 @@ from XbirrBot.utils.database import (
     update_streak_activity,
 )
 
-_log = logging.getLogger(__name__)
-
 try:
     from pyrogram import filters
     from pyrogram.types import (
@@ -27,9 +37,10 @@ try:
     )
 
     from XbirrBot import app
+    from XbirrBot.utils.decorators.language import language, languageCB
 except (ImportError, ModuleNotFoundError):
     app = None
-    _log.warning("Pyrogram not available; leaderboard handlers are not registered.")
+    LOGGER(__name__).warning("Pyrogram not available; leaderboard handlers are not registered.")
 
 try:
     from config import OWNER_ID
@@ -41,41 +52,41 @@ except ImportError:
 # Keyboard builders
 # ---------------------------------------------------------------------------
 
-def build_leaderboard_hub_keyboard() -> InlineKeyboardMarkup:
+def build_leaderboard_hub_keyboard(_: dict) -> "InlineKeyboardMarkup":
     return InlineKeyboardMarkup(
         [
-            [InlineKeyboardButton("📅 Weekly board", callback_data="lb_weekly")],
-            [InlineKeyboardButton("🗓 Monthly King/Queen", callback_data="lb_monthly")],
-            [InlineKeyboardButton("🎯 My streak", callback_data="lb_streak")],
-            [InlineKeyboardButton("🎁 Claim daily bonus", callback_data="lb_claim_bonus")],
-            [InlineKeyboardButton("🔙 Main menu", callback_data="start_back")],
+            [InlineKeyboardButton(_["lb_btn_weekly"], callback_data="lb_weekly")],
+            [InlineKeyboardButton(_["lb_btn_monthly"], callback_data="lb_monthly")],
+            [InlineKeyboardButton(_["lb_btn_streak"], callback_data="lb_streak")],
+            [InlineKeyboardButton(_["lb_btn_claim_bonus"], callback_data="lb_claim_bonus")],
+            [InlineKeyboardButton(_["lb_btn_main_menu"], callback_data="start_back")],
         ]
     )
 
 
-def build_streak_keyboard() -> InlineKeyboardMarkup:
+def build_streak_keyboard(_: dict) -> "InlineKeyboardMarkup":
     return InlineKeyboardMarkup(
         [
-            [InlineKeyboardButton("🎁 Claim today's bonus", callback_data="lb_claim_bonus")],
-            [InlineKeyboardButton("🔙 Leaderboard", callback_data="lb_main")],
+            [InlineKeyboardButton(_["lb_btn_claim_today"], callback_data="lb_claim_bonus")],
+            [InlineKeyboardButton(_["lb_btn_leaderboard"], callback_data="lb_main")],
         ]
     )
 
 
-def build_weekly_keyboard() -> InlineKeyboardMarkup:
+def build_weekly_keyboard(_: dict) -> "InlineKeyboardMarkup":
     return InlineKeyboardMarkup(
         [
-            [InlineKeyboardButton("🗓 Monthly King/Queen", callback_data="lb_monthly")],
-            [InlineKeyboardButton("🔙 Back", callback_data="lb_main")],
+            [InlineKeyboardButton(_["lb_btn_monthly"], callback_data="lb_monthly")],
+            [InlineKeyboardButton(_["lb_btn_back"], callback_data="lb_main")],
         ]
     )
 
 
-def build_monthly_keyboard() -> InlineKeyboardMarkup:
+def build_monthly_keyboard(_: dict) -> "InlineKeyboardMarkup":
     return InlineKeyboardMarkup(
         [
-            [InlineKeyboardButton("📅 Weekly board", callback_data="lb_weekly")],
-            [InlineKeyboardButton("🔙 Back", callback_data="lb_main")],
+            [InlineKeyboardButton(_["lb_btn_weekly"], callback_data="lb_weekly")],
+            [InlineKeyboardButton(_["lb_btn_back"], callback_data="lb_main")],
         ]
     )
 
@@ -299,59 +310,70 @@ async def process_claim_bonus(
 if app is not None:
 
     @app.on_message(filters.command("leaderboard") & filters.private)
-    async def leaderboard_command(client, message: Message):
+    @language
+    async def leaderboard_command(client, message: Message, _):
         user_id = message.from_user.id
         await update_streak_activity(user_id)
         text = await get_leaderboard_hub_text(user_id)
-        await message.reply_text(text, reply_markup=build_leaderboard_hub_keyboard())
+        await message.reply_text(text, reply_markup=build_leaderboard_hub_keyboard(_))
 
     @app.on_callback_query(filters.regex("^lb_main$"))
-    async def lb_main_callback(client, callback_query: CallbackQuery):
+    @languageCB
+    async def lb_main_callback(client, callback_query: CallbackQuery, _):
         user_id = callback_query.from_user.id
         await update_streak_activity(user_id)
         text = await get_leaderboard_hub_text(user_id)
         await callback_query.answer()
         await callback_query.edit_message_text(
             text,
-            reply_markup=build_leaderboard_hub_keyboard(),
+            reply_markup=build_leaderboard_hub_keyboard(_),
         )
 
     @app.on_callback_query(filters.regex("^lb_weekly$"))
-    async def lb_weekly_callback(client, callback_query: CallbackQuery):
+    @languageCB
+    async def lb_weekly_callback(client, callback_query: CallbackQuery, _):
         text = await get_weekly_board_text()
         await callback_query.answer()
         await callback_query.edit_message_text(
             text,
-            reply_markup=build_weekly_keyboard(),
+            reply_markup=build_weekly_keyboard(_),
         )
 
     @app.on_callback_query(filters.regex("^lb_monthly$"))
-    async def lb_monthly_callback(client, callback_query: CallbackQuery):
+    @languageCB
+    async def lb_monthly_callback(client, callback_query: CallbackQuery, _):
         text = await get_monthly_board_text()
         await callback_query.answer()
         await callback_query.edit_message_text(
             text,
-            reply_markup=build_monthly_keyboard(),
+            reply_markup=build_monthly_keyboard(_),
         )
 
     @app.on_callback_query(filters.regex("^lb_streak$"))
-    async def lb_streak_callback(client, callback_query: CallbackQuery):
+    @languageCB
+    async def lb_streak_callback(client, callback_query: CallbackQuery, _):
         user_id = callback_query.from_user.id
         text = await get_streak_text(user_id)
         await callback_query.answer()
         await callback_query.edit_message_text(
             text,
-            reply_markup=build_streak_keyboard(),
+            reply_markup=build_streak_keyboard(_),
         )
 
     @app.on_callback_query(filters.regex("^lb_claim_bonus$"))
-    async def lb_claim_bonus_callback(client, callback_query: CallbackQuery):
+    @languageCB
+    async def lb_claim_bonus_callback(client, callback_query: CallbackQuery, _):
         user_id = callback_query.from_user.id
-        text = await process_claim_bonus(user_id)
+        try:
+            text = await process_claim_bonus(user_id)
+        except Exception as exc:
+            LOGGER(__name__).exception("Claim bonus error for user %s: %s", user_id, exc)
+            await callback_query.answer(_["lb_error"], show_alert=True)
+            return
         await callback_query.answer()
         await callback_query.edit_message_text(
             text,
-            reply_markup=build_streak_keyboard(),
+            reply_markup=build_streak_keyboard(_),
         )
 
     @app.on_callback_query(filters.regex("^lb_admin_reset_weekly$"))

@@ -1,3 +1,4 @@
+import asyncio
 from datetime import datetime, timedelta, timezone
 from typing import Dict, List, Union
 
@@ -19,11 +20,18 @@ withdrawalsdb = mongodb.withdrawals
 langm = {}
 maintenance = []
 
+# Lock protecting the maintenance in-memory cache from concurrent mutations.
+_maintenance_lock = asyncio.Lock()
+
+# Sentinel document _id used by the global query counter collection.
+QUERY_COUNTER_ID = 98324
+
 
 # ── Queries (generic counter) ────────────────────────────────────────
 
 async def get_queries() -> int:
-    chat_id = 98324
+    """Return the current value of the global query counter."""
+    chat_id = QUERY_COUNTER_ID
     mode = await queriesdb.find_one({"chat_id": chat_id})
     if not mode:
         return 0
@@ -31,7 +39,8 @@ async def get_queries() -> int:
 
 
 async def set_queries(mode: int):
-    chat_id = 98324
+    """Increment the global query counter by *mode*."""
+    chat_id = QUERY_COUNTER_ID
     queries = await queriesdb.find_one({"chat_id": chat_id})
     if queries:
         mode = queries["mode"] + mode
@@ -43,6 +52,7 @@ async def set_queries(mode: int):
 # ── Language ──────────────────────────────────────────────────────────
 
 async def get_lang(chat_id: int) -> str:
+    """Return the language code for *chat_id*, defaulting to ``"en"``."""
     mode = langm.get(chat_id)
     if not mode:
         lang = await langdb.find_one({"chat_id": chat_id})
@@ -55,6 +65,7 @@ async def get_lang(chat_id: int) -> str:
 
 
 async def set_lang(chat_id: int, lang: str):
+    """Persist *lang* as the active language for *chat_id*."""
     langm[chat_id] = lang
     await langdb.update_one({"chat_id": chat_id}, {"$set": {"lang": lang}}, upsert=True)
 
@@ -62,6 +73,7 @@ async def set_lang(chat_id: int, lang: str):
 # ── On / Off toggle ──────────────────────────────────────────────────
 
 async def is_on_off(on_off: int) -> bool:
+    """Return True if the flag document for *on_off* exists in the DB."""
     onoff = await onoffdb.find_one({"on_off": on_off})
     if not onoff:
         return False
@@ -69,6 +81,7 @@ async def is_on_off(on_off: int) -> bool:
 
 
 async def add_on(on_off: int):
+    """Insert the *on_off* flag document if it doesn't exist yet."""
     is_on = await is_on_off(on_off)
     if is_on:
         return
@@ -76,6 +89,7 @@ async def add_on(on_off: int):
 
 
 async def add_off(on_off: int):
+    """Delete the *on_off* flag document if it exists."""
     is_off = await is_on_off(on_off)
     if not is_off:
         return
@@ -85,26 +99,29 @@ async def add_off(on_off: int):
 # ── Maintenance ───────────────────────────────────────────────────────
 
 async def is_maintenance():
-    if not maintenance:
-        get = await onoffdb.find_one({"on_off": 1})
-        if not get:
-            maintenance.clear()
-            maintenance.append(2)
-            return True
-        else:
-            maintenance.clear()
-            maintenance.append(1)
-            return False
-    else:
-        if 1 in maintenance:
-            return False
-        else:
-            return True
+    """Return True when maintenance mode is ON (bot unavailable), False when OFF.
+
+    Uses an in-memory cache (``maintenance`` list) to avoid a DB round-trip on
+    every request.  The cache is protected by ``_maintenance_lock`` so that
+    concurrent coroutines cannot observe a partially-updated list.
+    """
+    async with _maintenance_lock:
+        if not maintenance:
+            get = await onoffdb.find_one({"on_off": 1})
+            if not get:
+                maintenance.clear()
+                maintenance.append(2)
+            else:
+                maintenance.clear()
+                maintenance.append(1)
+        return 1 in maintenance
 
 
 async def maintenance_off():
-    maintenance.clear()
-    maintenance.append(2)
+    """Disable maintenance mode: update the cache then remove the DB flag."""
+    async with _maintenance_lock:
+        maintenance.clear()
+        maintenance.append(2)
     is_off = await is_on_off(1)
     if not is_off:
         return
@@ -112,8 +129,10 @@ async def maintenance_off():
 
 
 async def maintenance_on():
-    maintenance.clear()
-    maintenance.append(1)
+    """Enable maintenance mode: update the cache then insert the DB flag."""
+    async with _maintenance_lock:
+        maintenance.clear()
+        maintenance.append(1)
     is_on = await is_on_off(1)
     if is_on:
         return
@@ -123,6 +142,7 @@ async def maintenance_on():
 # ── Served Users ──────────────────────────────────────────────────────
 
 async def is_served_user(user_id: int) -> bool:
+    """Return True if *user_id* has previously used the bot."""
     user = await usersdb.find_one({"user_id": user_id})
     if not user:
         return False
@@ -130,6 +150,7 @@ async def is_served_user(user_id: int) -> bool:
 
 
 async def get_served_users() -> list:
+    """Return all user documents that have used the bot."""
     users_list = []
     async for user in usersdb.find({"user_id": {"$gt": 0}}):
         users_list.append(user)
@@ -137,6 +158,7 @@ async def get_served_users() -> list:
 
 
 async def add_served_user(user_id: int):
+    """Insert *user_id* into the served-users collection (no-op if already present)."""
     is_served = await is_served_user(user_id)
     if is_served:
         return
@@ -187,6 +209,7 @@ async def _ensure_user_profile(user_id: int) -> dict:
 
 
 async def get_user_profile(user_id: int) -> dict:
+    """Return a fully-populated profile dict for *user_id*, creating defaults as needed."""
     profile = await _ensure_user_profile(user_id)
     merged = _default_profile(user_id)
     merged.update(profile)
@@ -198,6 +221,7 @@ async def get_user_profile(user_id: int) -> dict:
 
 
 async def update_user_identity(user_id: int, first_name: str, last_name: str = ""):
+    """Persist the Telegram display name for *user_id*."""
     await usersdb.update_one(
         {"user_id": user_id},
         {"$set": {"first_name": first_name or "", "last_name": last_name or ""}},
@@ -206,6 +230,7 @@ async def update_user_identity(user_id: int, first_name: str, last_name: str = "
 
 
 async def update_user_payment_method(user_id: int, method: str, value: str):
+    """Save a payment method (``'telebirr'`` or ``'cbe'``) for *user_id*."""
     if method not in {"telebirr", "cbe"}:
         raise ValueError("Unsupported payment method")
     await usersdb.update_one(
@@ -216,6 +241,7 @@ async def update_user_payment_method(user_id: int, method: str, value: str):
 
 
 async def get_user_transactions(user_id: int, limit: int = 10) -> list:
+    """Return the most recent *limit* transaction entries for *user_id*."""
     profile = await get_user_profile(user_id)
     transactions = profile.get("transactions", [])
     return transactions[: max(0, limit)]
@@ -228,6 +254,7 @@ async def add_user_transaction(
     currency: str = "ETB",
     status: str = "completed",
 ):
+    """Prepend a transaction entry to *user_id*'s transaction history."""
     entry = {
         "action": action,
         "amount": amount,
@@ -246,11 +273,13 @@ async def add_user_transaction(
 # ── Deposit TxID deduplication ────────────────────────────────────────
 
 async def is_txid_used(txid: str) -> bool:
+    """Return True if *txid* has already been used for a deposit (deduplication)."""
     doc = await deposited_txidsdb.find_one({"txid": txid.strip().upper()})
     return doc is not None
 
 
 async def mark_txid_used(txid: str, user_id: int):
+    """Record *txid* as used by *user_id* to prevent replay deposits."""
     await deposited_txidsdb.update_one(
         {"txid": txid.strip().upper()},
         {
@@ -267,6 +296,11 @@ async def mark_txid_used(txid: str, user_id: int):
 async def adjust_user_balances(
     user_id: int, etb_delta: float = 0, xcoin_delta: float = 0
 ) -> dict:
+    """Atomically adjust ETB and/or XCoin balances for *user_id*.
+
+    Raises ``ValueError`` if either balance would go negative.
+    Returns the updated profile dict.
+    """
     profile = await get_user_profile(user_id)
     new_etb_balance = round(float(profile.get("etb_balance", 0)) + float(etb_delta), 2)
     new_xcoin_balance = round(
@@ -292,6 +326,7 @@ async def add_withdraw_request(
     method: str,
     account_value: str,
 ) -> dict:
+    """Create a pending withdrawal request and return the request document."""
     reference = f"WD-{datetime.now(timezone.utc).strftime('%Y%m%d-%H%M%S')}-{user_id}"
     request = {
         "reference": reference,
@@ -311,6 +346,10 @@ async def add_withdraw_request(
 async def approve_withdraw_request(
     reference: str, admin_id: int, approved: bool = True
 ) -> Union[Dict, None]:
+    """Approve or reject a pending withdrawal by *reference*.
+
+    Returns the updated request document, or ``None`` if not found.
+    """
     status = "approved" if approved else "rejected"
     processed_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
     result = await withdrawalsdb.update_one(
@@ -331,6 +370,7 @@ async def approve_withdraw_request(
 # ── Served Chats ──────────────────────────────────────────────────────
 
 async def get_served_chats() -> list:
+    """Return all group/channel chat documents that have used the bot."""
     chats_list = []
     async for chat in chatsdb.find({"chat_id": {"$lt": 0}}):
         chats_list.append(chat)
@@ -338,6 +378,7 @@ async def get_served_chats() -> list:
 
 
 async def is_served_chat(chat_id: int) -> bool:
+    """Return True if *chat_id* has previously used the bot."""
     chat = await chatsdb.find_one({"chat_id": chat_id})
     if not chat:
         return False
@@ -345,6 +386,7 @@ async def is_served_chat(chat_id: int) -> bool:
 
 
 async def add_served_chat(chat_id: int):
+    """Add *chat_id* to the served-chats collection (no-op if already present)."""
     is_served = await is_served_chat(chat_id)
     if is_served:
         return
@@ -352,12 +394,14 @@ async def add_served_chat(chat_id: int):
 
 
 async def delete_served_chat(chat_id: int):
+    """Remove *chat_id* from the served-chats collection."""
     await chatsdb.delete_one({"chat_id": chat_id})
 
 
 # ── Blacklist ─────────────────────────────────────────────────────────
 
 async def blacklisted_chats() -> list:
+    """Return a list of all blacklisted chat IDs."""
     chats_list = []
     async for chat in blacklist_chatdb.find({"chat_id": {"$lt": 0}}):
         chats_list.append(chat["chat_id"])
@@ -365,6 +409,7 @@ async def blacklisted_chats() -> list:
 
 
 async def blacklist_chat(chat_id: int) -> bool:
+    """Blacklist *chat_id*.  Returns True if newly added, False if already present."""
     if not await blacklist_chatdb.find_one({"chat_id": chat_id}):
         await blacklist_chatdb.insert_one({"chat_id": chat_id})
         return True
@@ -372,6 +417,7 @@ async def blacklist_chat(chat_id: int) -> bool:
 
 
 async def whitelist_chat(chat_id: int) -> bool:
+    """Remove *chat_id* from the blacklist.  Returns True if removed, False if not found."""
     if await blacklist_chatdb.find_one({"chat_id": chat_id}):
         await blacklist_chatdb.delete_one({"chat_id": chat_id})
         return True
@@ -381,6 +427,7 @@ async def whitelist_chat(chat_id: int) -> bool:
 # ── GBan ──────────────────────────────────────────────────────────────
 
 async def get_gbanned() -> list:
+    """Return a list of all globally banned user IDs."""
     results = []
     async for user in gbansdb.find({"user_id": {"$gt": 0}}):
         user_id = user["user_id"]
@@ -389,6 +436,7 @@ async def get_gbanned() -> list:
 
 
 async def is_gbanned_user(user_id: int) -> bool:
+    """Return True if *user_id* is globally banned."""
     user = await gbansdb.find_one({"user_id": user_id})
     if not user:
         return False
@@ -396,6 +444,7 @@ async def is_gbanned_user(user_id: int) -> bool:
 
 
 async def add_gban_user(user_id: int):
+    """Globally ban *user_id* (no-op if already banned)."""
     is_gbanned = await is_gbanned_user(user_id)
     if is_gbanned:
         return
@@ -403,6 +452,7 @@ async def add_gban_user(user_id: int):
 
 
 async def remove_gban_user(user_id: int):
+    """Remove the global ban on *user_id* (no-op if not banned)."""
     is_gbanned = await is_gbanned_user(user_id)
     if not is_gbanned:
         return
@@ -412,6 +462,7 @@ async def remove_gban_user(user_id: int):
 # ── Sudo ──────────────────────────────────────────────────────────────
 
 async def get_sudoers() -> list:
+    """Return the list of sudo user IDs."""
     sudoers = await sudoersdb.find_one({"sudo": "sudo"})
     if not sudoers:
         return []
@@ -419,6 +470,7 @@ async def get_sudoers() -> list:
 
 
 async def add_sudo(user_id: int) -> bool:
+    """Add *user_id* to the sudo list.  Returns True on success."""
     sudoers = await get_sudoers()
     sudoers.append(user_id)
     await sudoersdb.update_one(
@@ -428,6 +480,7 @@ async def add_sudo(user_id: int) -> bool:
 
 
 async def remove_sudo(user_id: int) -> bool:
+    """Remove *user_id* from the sudo list.  Returns True on success."""
     sudoers = await get_sudoers()
     sudoers.remove(user_id)
     await sudoersdb.update_one(
@@ -439,6 +492,7 @@ async def remove_sudo(user_id: int) -> bool:
 # ── Banned Users ──────────────────────────────────────────────────────
 
 async def get_banned_users() -> list:
+    """Return a list of all locally banned user IDs."""
     results = []
     async for user in blockeddb.find({"user_id": {"$gt": 0}}):
         user_id = user["user_id"]
@@ -447,6 +501,7 @@ async def get_banned_users() -> list:
 
 
 async def is_banned_user(user_id: int) -> bool:
+    """Return True if *user_id* is locally banned from using the bot."""
     user = await blockeddb.find_one({"user_id": user_id})
     if not user:
         return False
@@ -454,6 +509,7 @@ async def is_banned_user(user_id: int) -> bool:
 
 
 async def add_banned_user(user_id: int):
+    """Locally ban *user_id* (no-op if already banned)."""
     is_gbanned = await is_banned_user(user_id)
     if is_gbanned:
         return

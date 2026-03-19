@@ -1,4 +1,5 @@
 import asyncio
+import logging as _stdlib_logging
 import sys
 import time
 from importlib.util import module_from_spec, spec_from_file_location
@@ -24,6 +25,12 @@ def _load_rps_module():
     fake_db.adjust_user_balances = _noop
     fake_db.get_user_profile = _noop
     sys.modules["XbirrBot.utils.database"] = fake_db
+
+    # Provide XbirrBot.logging so LOGGER can be imported outside try/except
+    sys.modules.setdefault("XbirrBot", ModuleType("XbirrBot"))
+    fake_xbirrbot_logging = ModuleType("XbirrBot.logging")
+    fake_xbirrbot_logging.LOGGER = lambda name: _stdlib_logging.getLogger(name)
+    sys.modules["XbirrBot.logging"] = fake_xbirrbot_logging
 
     spec = spec_from_file_location("rps_module_for_tests", RPS_PATH)
     module = module_from_spec(spec)

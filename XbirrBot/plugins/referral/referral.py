@@ -1,9 +1,42 @@
+"""Referral plugin for XbirrBot.
+
+Game mechanics
+--------------
+* Each user gets a unique deep-link: ``https://t.me/xbirrbot?start=ref_<user_id>``.
+* When a new user clicks the link and starts the bot, a *pending* referral
+  record is created in the database.
+* Once the referred user makes their **first ETB deposit** (≥ 5 ETB), the
+  referral is *completed*:
+  - The **referred user** receives ``XCOIN_REFERRAL_REWARD`` XCoins as a
+    welcome bonus.
+  - The **referrer** receives ``XCOIN_REFERRAL_REWARD`` XCoins as a reward.
+  - Both parties are notified via a Telegram message.
+
+Weekly leaderboard bonus
+------------------------
+The user with the most successful referrals in a rolling weekly window earns
+an additional 50 XCoin bonus (surfaced via ``get_referral_home_text``).
+
+Security
+--------
+Before recording a referral the handler validates that:
+* The referral code is a valid integer.
+* The user is not referring themselves.
+* The referred user is brand-new (not already in the system).
+* The referrer actually exists in the system (``is_served_user`` check).
+
+Performance
+-----------
+``get_top_referrers`` results are cached for ``_TOP_REFERRERS_TTL`` seconds
+(default 60) to avoid a database hit on every ``/referral`` command.
+"""
 from __future__ import annotations
 
-import logging
-from datetime import datetime, timezone
+import time
+from datetime import datetime
 from urllib.parse import quote
 
+from XbirrBot.logging import LOGGER
 from XbirrBot.utils.database import (
     complete_referral,
     get_referral_info,
@@ -15,19 +48,22 @@ from XbirrBot.utils.database import (
     update_streak_activity,
 )
 
-_log = logging.getLogger(__name__)
-
 XCOIN_REFERRAL_REWARD = 5
 REFERRAL_LIST_PER_PAGE = 10
+
+# TTL cache for get_top_referrers (60 s)
+_TOP_REFERRERS_TTL = 60
+_top_referrers_cache: dict = {"data": None, "ts": 0.0}
 
 try:
     from pyrogram import filters
     from pyrogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
     from XbirrBot import app
+    from XbirrBot.utils.decorators.language import language, languageCB
 except (ImportError, ModuleNotFoundError):
     app = None
-    _log.warning("Pyrogram not available; referral handlers are not registered.")
+    LOGGER(__name__).warning("Pyrogram not available; referral handlers are not registered.")
 
 # CopyTextButton is only available in newer versions of pyrogram/pyrotgfork;
 # keep it optional so handler registration is never blocked by a missing type.
@@ -40,15 +76,15 @@ except (ImportError, ModuleNotFoundError):
 # ── Keyboard builders ────────────────────────────────────────────────
 
 
-def build_referral_home_keyboard(user_id: int) -> "InlineKeyboardMarkup":
+def build_referral_home_keyboard(user_id: int, _: dict | None = None) -> "InlineKeyboardMarkup":
     referral_link = f"https://t.me/xbirrbot?start=ref_{user_id}"
-    _share_text = (
-        "🎲 Join xbirr — Ethiopia's gaming bot! Win real birr."
-        " Get +5 XCoins free when you play your first entry!"
+    share_text = (
+        (_ or {}).get("referral_share_text")
+        or "🎲 Join xbirr — Ethiopia's gaming bot! Win real birr. Get +5 XCoins free when you play your first entry!"
     )
     share_url = (
         f"tg://msg_url?url={quote(referral_link, safe='')}"
-        f"&text={quote(_share_text, safe='')}"
+        f"&text={quote(share_text, safe='')}"
     )
     share_btn = InlineKeyboardButton("📤 Share link", url=share_url)
     if _CopyTextButton is not None:
@@ -86,6 +122,20 @@ def build_referral_list_keyboard(page: int = 0, total_pages: int = 1) -> "Inline
 # ── Service functions ────────────────────────────────────────────────
 
 
+async def _get_cached_top_referrers(
+    limit: int = 1,
+    get_top_referrers_fn=None,
+) -> list:
+    """Return top referrers, using a 60-second in-memory TTL cache."""
+    if get_top_referrers_fn is None:
+        get_top_referrers_fn = get_top_referrers
+    now = time.monotonic()
+    if _top_referrers_cache["data"] is None or now - _top_referrers_cache["ts"] > _TOP_REFERRERS_TTL:
+        _top_referrers_cache["data"] = await get_top_referrers_fn(limit=limit)
+        _top_referrers_cache["ts"] = now
+    return _top_referrers_cache["data"]
+
+
 async def get_referral_home_text(
     user_id: int,
     get_referral_stats_fn=get_referral_stats,
@@ -98,7 +148,7 @@ async def get_referral_home_text(
     pending = stats.get("pending", 0)
     earned = successful * XCOIN_REFERRAL_REWARD
 
-    top = await get_top_referrers_fn(limit=1)
+    top = await _get_cached_top_referrers(limit=1, get_top_referrers_fn=get_top_referrers_fn)
     top_line = ""
     if top:
         top_entry = top[0]
@@ -185,11 +235,17 @@ async def handle_referral_start(
 ) -> None:
     """Called from /start handler when param starts with 'ref_'.
 
-    Skips recording when:
-    • The referral code is invalid / non-integer.
-    • The user is referring themselves.
-    • The clicking user already has an account (existing user).
-    • The clicking user was already referred by someone else.
+    Records a *pending* referral in the database when all of the following
+    conditions are met:
+
+    * The referral code is a valid integer.
+    * The user is not referring themselves.
+    * The referred user is brand-new (not already served by the bot).
+    * The referrer actually exists in the system (``is_served_user`` check).
+
+    The referral is later *completed* (XCoins credited to both parties) by
+    :func:`~XbirrBot.plugins.wallet.service.process_deposit` when the referred
+    user makes their first ETB deposit.
     """
     if is_served_fn is None:
         is_served_fn = is_served_user
@@ -199,21 +255,29 @@ async def handle_referral_start(
     try:
         referrer_id = int(referrer_id_str)
     except (ValueError, TypeError):
-        _log.debug("Referral ignored: invalid referrer_id %r", referrer_id_str)
+        LOGGER(__name__).debug("Referral ignored: invalid referrer_id %r", referrer_id_str)
         return
 
     user_id = message.from_user.id
 
     # Reject self-referral early (before any DB call)
     if user_id == referrer_id:
-        _log.debug("Referral ignored: self-referral user_id=%s", user_id)
+        LOGGER(__name__).debug("Referral ignored: self-referral user_id=%s", user_id)
         return
 
     # Existing users are not eligible for the referral reward
     if await is_served_fn(user_id):
-        _log.debug(
+        LOGGER(__name__).debug(
             "Referral ignored: user %s already exists (existing_user), referrer=%s",
             user_id,
+            referrer_id,
+        )
+        return
+
+    # Validate that the referrer actually exists to prevent abuse of crafted links.
+    if not await is_served_fn(referrer_id):
+        LOGGER(__name__).debug(
+            "Referral ignored: referrer %s does not exist in system",
             referrer_id,
         )
         return
@@ -234,14 +298,14 @@ async def handle_referral_start(
     )
     status = result["status"]
     if status == "recorded":
-        _log.info(
+        LOGGER(__name__).info(
             "Referral recorded: referred=%s (%r) referrer=%s",
             user_id,
             display_name,
             referrer_id,
         )
     else:
-        _log.debug(
+        LOGGER(__name__).debug(
             "Referral not recorded: referred=%s referrer=%s status=%s",
             user_id,
             referrer_id,
@@ -255,24 +319,27 @@ async def handle_referral_start(
 if app is not None:
 
     @app.on_message(filters.command(["invite", "refer", "referral"]) & filters.private)
-    async def referral_command(client, message):
+    @language
+    async def referral_command(client, message, _):
         user_id = message.from_user.id
         await update_streak_activity(user_id)
         text = await get_referral_home_text(user_id)
-        keyboard = build_referral_home_keyboard(user_id)
+        keyboard = build_referral_home_keyboard(user_id, _)
         await message.reply_text(text, reply_markup=keyboard)
 
     @app.on_callback_query(filters.regex("^referral_main$"))
-    async def referral_main_callback(client, callback_query):
+    @languageCB
+    async def referral_main_callback(client, callback_query, _):
         user_id = callback_query.from_user.id
         await callback_query.answer()
         await update_streak_activity(user_id)
         text = await get_referral_home_text(user_id)
-        keyboard = build_referral_home_keyboard(user_id)
+        keyboard = build_referral_home_keyboard(user_id, _)
         await callback_query.edit_message_text(text, reply_markup=keyboard)
 
     @app.on_callback_query(filters.regex("^referral_list_(\\d+)$"))
-    async def referral_list_callback(client, callback_query):
+    @languageCB
+    async def referral_list_callback(client, callback_query, _):
         user_id = callback_query.from_user.id
         await callback_query.answer()
         page = int(callback_query.data.split("_")[-1])
@@ -281,9 +348,10 @@ if app is not None:
         await callback_query.edit_message_text(text, reply_markup=keyboard)
 
     @app.on_callback_query(filters.regex("^referral_back$"))
-    async def referral_back_callback(client, callback_query):
+    @languageCB
+    async def referral_back_callback(client, callback_query, _):
         user_id = callback_query.from_user.id
         await callback_query.answer()
         text = await get_referral_home_text(user_id)
-        keyboard = build_referral_home_keyboard(user_id)
+        keyboard = build_referral_home_keyboard(user_id, _)
         await callback_query.edit_message_text(text, reply_markup=keyboard)

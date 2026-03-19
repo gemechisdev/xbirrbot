@@ -16,6 +16,7 @@ LEADERBOARD_PATH = (
 
 def _load_leaderboard_module():
     """Load the leaderboard module with all heavy dependencies stubbed out."""
+    import logging as _stdlib_logging
 
     async def _noop(*args, **kwargs):
         return {}
@@ -53,6 +54,10 @@ def _load_leaderboard_module():
     sys.modules.setdefault("XbirrBot", fake_xbirrbot)
     sys.modules["XbirrBot.utils.database"] = fake_db
     sys.modules.setdefault("config", ModuleType("config"))
+
+    fake_xbirrbot_logging = ModuleType("XbirrBot.logging")
+    fake_xbirrbot_logging.LOGGER = _stdlib_logging.getLogger
+    sys.modules["XbirrBot.logging"] = fake_xbirrbot_logging
 
     spec = spec_from_file_location("leaderboard_test_module", LEADERBOARD_PATH)
     module = module_from_spec(spec)
