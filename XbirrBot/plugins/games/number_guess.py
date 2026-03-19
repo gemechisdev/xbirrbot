@@ -580,18 +580,20 @@ if app is not None:
         await callback_query.answer()
         await callback_query.edit_message_text(
             "🔢 <b>Number Guess (1–100)</b>\n\n"
-            f"Entry fee: {NG_ENTRY_FEE:.0f} ETB\n\n"
+            f"Entry fee: {NG_ENTRY_FEE:.0f} ETB or {NG_XCOIN_ENTRY_FEE:.0f} 🪙\n\n"
             "Rules:\n"
             "• Both players guess a number 1–100 simultaneously\n"
             "• Closest to the secret number wins\n"
             "• Neither player sees the other's guess until revealed\n"
             f"• {NG_GUESS_TIMEOUT} seconds to guess\n\n"
             "Prize:\n"
-            f"• Win (random): <b>{NG_WIN_PRIZE_RANDOM:.0f} ETB</b>\n"
-            f"• Win (friend invite): <b>{NG_WIN_PRIZE_FRIEND:.0f} ETB</b> or "
-            f"<b>{NG_WIN_PRIZE_XCOIN:.0f} XCoins 🪙</b>\n"
-            f"• Draw: <b>{NG_DRAW_PRIZE_ETB:.2f} ETB</b> each (or {NG_DRAW_PRIZE_XCOIN:.0f} 🪙)\n"
-            f"• Loss cashback: <b>+{NG_LOSS_CASHBACK:.2f} ETB</b> auto",
+            f"🎲 <b>Random match</b> — win <b>{NG_WIN_PRIZE_RANDOM:.0f} ETB</b> "
+            f"or <b>{NG_WIN_PRIZE_XCOIN:.0f} XCoin 🪙</b>\n"
+            f"👥 <b>Friend invite</b> — win <b>{NG_WIN_PRIZE_FRIEND:.0f} ETB</b> "
+            f"or <b>{NG_WIN_PRIZE_XCOIN:.0f} XCoin 🪙</b>\n"
+            f"🤝 Draw — <b>{NG_DRAW_PRIZE_ETB:.2f} ETB</b> or <b>{NG_DRAW_PRIZE_XCOIN:.0f} 🪙</b> each\n"
+            f"😔 Loss — <b>{NG_LOSS_CASHBACK:.2f} ETB</b> or <b>{NG_LOSS_CASHBACK_XCOIN:.1f} 🪙</b> cashback\n\n"
+            "<i>💡 Payout currency matches your entry fee currency.</i>",
             reply_markup=InlineKeyboardMarkup(
                 [
                     [InlineKeyboardButton("👤 Random opponent", callback_data="ng_random")],
@@ -1000,3 +1002,34 @@ if app is not None:
             LOGGER(__name__).warning("Could not notify inviter %s: %s", inviter_id, exc)
 
         game["timeout_task"] = asyncio.create_task(_ng_timeout_task(client, game_id))
+
+    @app.on_message(filters.command(["ng", "numberguess"]) & filters.private)
+    async def ng_command(client, message):
+        """Handle /ng and /numberguess commands — show the Number Guess game menu."""
+        await message.reply_text(
+            "🔢 <b>Number Guess (1–100)</b>\n\n"
+            f"Entry fee: {NG_ENTRY_FEE:.0f} ETB or {NG_XCOIN_ENTRY_FEE:.0f} 🪙\n\n"
+            "Rules:\n"
+            "• Both players guess a number 1–100 simultaneously\n"
+            "• Closest to the secret number wins\n"
+            "• Neither player sees the other's guess until revealed\n"
+            f"• {NG_GUESS_TIMEOUT} seconds to guess\n\n"
+            "Prize:\n"
+            f"🎲 <b>Random match</b> — win <b>{NG_WIN_PRIZE_RANDOM:.0f} ETB</b> "
+            f"or <b>{NG_WIN_PRIZE_XCOIN:.0f} XCoin 🪙</b>\n"
+            f"👥 <b>Friend invite</b> — win <b>{NG_WIN_PRIZE_FRIEND:.0f} ETB</b> "
+            f"or <b>{NG_WIN_PRIZE_XCOIN:.0f} XCoin 🪙</b>\n"
+            f"🤝 Draw — <b>{NG_DRAW_PRIZE_ETB:.2f} ETB</b> or <b>{NG_DRAW_PRIZE_XCOIN:.0f} 🪙</b> each\n"
+            f"😔 Loss — <b>{NG_LOSS_CASHBACK:.2f} ETB</b> or <b>{NG_LOSS_CASHBACK_XCOIN:.1f} 🪙</b> cashback\n\n"
+            "<i>💡 Payout currency matches your entry fee currency.</i>",
+            reply_markup=InlineKeyboardMarkup(
+                [
+                    [InlineKeyboardButton("👤 Random opponent", callback_data="ng_random")],
+                    [InlineKeyboardButton("🔗 Invite a friend", callback_data="ng_invite")],
+                    [
+                        InlineKeyboardButton("🔙 Games", callback_data="games_main"),
+                        InlineKeyboardButton("🏠 Main menu", callback_data="start_back"),
+                    ],
+                ]
+            ),
+        )
