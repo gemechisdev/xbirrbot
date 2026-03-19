@@ -24,20 +24,30 @@ def _load_service_module():
     async def _is_txid_used_stub(txid):
         return False
 
+    async def _get_referral_info_stub(user_id):
+        return None
+
     fake_db = ModuleType("XbirrBot.utils.database")
     fake_db.add_user_transaction = _noop
     fake_db.add_withdraw_request = _noop
     fake_db.adjust_user_balances = _noop
     fake_db.approve_withdraw_request = _noop
+    fake_db.complete_referral = _noop
+    fake_db.get_referral_info = _get_referral_info_stub
     fake_db.get_user_profile = _noop
     fake_db.is_txid_used = _is_txid_used_stub
     fake_db.mark_txid_used = _noop
+
+    # Stub the database sub-module that exposes XCOIN_REFERRAL_REWARD
+    fake_db_module = ModuleType("XbirrBot.utils.database.database")
+    fake_db_module.XCOIN_REFERRAL_REWARD = 5
 
     fake_verifier = ModuleType("XbirrBot.utils.external.verifier")
     fake_verifier.verify_transaction = lambda txid: {"status": "failed", "reason": "stub"}
 
     sys.modules["XbirrBot.plugins.wallet.helpers"] = fake_helpers
     sys.modules["XbirrBot.utils.database"] = fake_db
+    sys.modules["XbirrBot.utils.database.database"] = fake_db_module
     sys.modules["XbirrBot.utils.external.verifier"] = fake_verifier
 
     spec = spec_from_file_location("wallet_service_test_withdraw", SERVICE_PATH)

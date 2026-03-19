@@ -16,6 +16,51 @@ REFERRAL_PATH = (
 _PAGE_SIZE = 10  # must match REFERRAL_LIST_PER_PAGE in referral.py
 
 
+# ── Fake pyrogram types ───────────────────────────────────────────────
+
+class _FakeCopyTextButton:
+    def __init__(self, text=""):
+        self.text = text
+
+
+class _FakeInlineKeyboardButton:
+    def __init__(self, text="", callback_data=None, url=None, copy_text=None, **kwargs):
+        self.text = text
+        self.callback_data = callback_data
+        self.url = url
+        self.copy_text = copy_text
+
+
+class _FakeInlineKeyboardMarkup:
+    def __init__(self, inline_keyboard):
+        self.inline_keyboard = inline_keyboard
+
+
+def _make_fake_pyrogram():
+    """Return (fake_pyrogram, fake_pyrogram_types) modules for sys.modules injection."""
+    fake_types = ModuleType("pyrogram.types")
+    fake_types.InlineKeyboardButton = _FakeInlineKeyboardButton
+    fake_types.InlineKeyboardMarkup = _FakeInlineKeyboardMarkup
+    fake_types.CopyTextButton = _FakeCopyTextButton
+
+    class _FakeFilters:
+        @staticmethod
+        def command(*a, **kw):
+            return None
+
+        @staticmethod
+        def regex(*a, **kw):
+            return None
+
+        private = None
+
+    fake_pyrogram = ModuleType("pyrogram")
+    fake_pyrogram.filters = _FakeFilters()
+    fake_pyrogram.types = fake_types
+
+    return fake_pyrogram, fake_types
+
+
 def _load_referral_module():
     """Load the referral module with all heavy dependencies stubbed out."""
 
@@ -54,9 +99,34 @@ def _load_referral_module():
     fake_xbirrbot = ModuleType("XbirrBot")
     fake_xbirrbot.app = None
 
-    sys.modules.setdefault("XbirrBot", fake_xbirrbot)
+    # Stub language decorators (pass-through)
+    def _identity_decorator(fn):
+        return fn
+
+    fake_decorators = ModuleType("XbirrBot.utils.decorators.language")
+    fake_decorators.language = _identity_decorator
+    fake_decorators.languageCB = _identity_decorator
+
+    fake_utils = ModuleType("XbirrBot.utils")
+    fake_utils_decorators = ModuleType("XbirrBot.utils.decorators")
+
+    # Stub XbirrBot.logging
+    import logging
+    fake_logging = ModuleType("XbirrBot.logging")
+    fake_logging.LOGGER = logging.getLogger
+
+    # Set up pyrogram stubs so keyboard builders can use InlineKeyboardButton etc.
+    fake_pyrogram, fake_pyrogram_types = _make_fake_pyrogram()
+
+    sys.modules["XbirrBot"] = fake_xbirrbot
     sys.modules["XbirrBot.utils.database"] = fake_db
     sys.modules.setdefault("XbirrBot.utils.database.database", ModuleType("XbirrBot.utils.database.database"))
+    sys.modules["XbirrBot.logging"] = fake_logging
+    sys.modules["XbirrBot.utils"] = fake_utils
+    sys.modules["XbirrBot.utils.decorators"] = fake_utils_decorators
+    sys.modules["XbirrBot.utils.decorators.language"] = fake_decorators
+    sys.modules["pyrogram"] = fake_pyrogram
+    sys.modules["pyrogram.types"] = fake_pyrogram_types
 
     spec = spec_from_file_location("referral_test_module", REFERRAL_PATH)
     module = module_from_spec(spec)
@@ -224,8 +294,9 @@ def test_handle_referral_start_valid_id():
         calls.append((referred, referrer, display_name))
         return {"status": "recorded"}
 
-    async def not_served(user_id):
-        return False
+    async def served_status(user_id):
+        # Referred user (500) is new; referrer (123) exists in the system.
+        return user_id == 123
 
     class FakeUser:
         id = 500
@@ -238,7 +309,7 @@ def test_handle_referral_start_valid_id():
     asyncio.run(
         mod.handle_referral_start(
             None, FakeMessage(), "123",
-            is_served_fn=not_served, record_referral_fn=record_fn,
+            is_served_fn=served_status, record_referral_fn=record_fn,
         )
     )
     assert calls == [(500, 123, "Alice")]
@@ -312,8 +383,9 @@ def test_handle_referral_start_display_name_last_name():
         calls.append(display_name)
         return {"status": "recorded"}
 
-    async def not_served(user_id):
-        return False
+    async def served_status(user_id):
+        # Referred user (600) is new; referrer (999) exists in the system.
+        return user_id == 999
 
     class FakeUser:
         id = 600
@@ -326,7 +398,7 @@ def test_handle_referral_start_display_name_last_name():
     asyncio.run(
         mod.handle_referral_start(
             None, FakeMessage(), "999",
-            is_served_fn=not_served, record_referral_fn=record_fn,
+            is_served_fn=served_status, record_referral_fn=record_fn,
         )
     )
     assert calls == ["John Doe"]
@@ -337,11 +409,42 @@ def test_referral_reward_constant():
     assert mod.XCOIN_REFERRAL_REWARD == 5
 
 
+def test_handle_referral_start_nonexistent_referrer_skipped():
+    """A valid integer referral code for a user not in the system must be rejected."""
+    mod = _load_referral_module()
+    calls = []
+
+    async def record_fn(referred, referrer, display_name=None, is_served_fn=None):
+        calls.append((referred, referrer))
+        return {"status": "recorded"}
+
+    async def not_served(user_id):
+        # Both users are unknown – referrer does not exist.
+        return False
+
+    class FakeUser:
+        id = 800
+        first_name = "New"
+        last_name = None
+
+    class FakeMessage:
+        from_user = FakeUser()
+
+    asyncio.run(
+        mod.handle_referral_start(
+            None, FakeMessage(), "9999",
+            is_served_fn=not_served, record_referral_fn=record_fn,
+        )
+    )
+    # Referrer does not exist → referral must NOT be recorded.
+    assert calls == []
+
+
 def test_build_referral_home_keyboard_copy_text_button():
     """Copy link (CopyTextButton) and Share link must be on the same row, side by side."""
+    mod = _load_referral_module()
     from pyrogram.types import CopyTextButton, InlineKeyboardButton, InlineKeyboardMarkup
 
-    mod = _load_referral_module()
     kb = mod.build_referral_home_keyboard(99999)
 
     assert isinstance(kb, InlineKeyboardMarkup)
@@ -371,9 +474,9 @@ def test_build_referral_home_keyboard_copy_text_button():
 
 def test_build_referral_home_keyboard_share_url_is_encoded():
     """Share link URL must have no raw spaces or unencoded special characters."""
+    mod = _load_referral_module()
     from pyrogram.types import InlineKeyboardMarkup
 
-    mod = _load_referral_module()
     kb = mod.build_referral_home_keyboard(42)
 
     share_row = next(
@@ -465,9 +568,9 @@ def test_get_referral_list_text_single_page_no_nav():
 
 def test_build_referral_list_keyboard_no_nav_on_single_page():
     """No prev/next navigation when there is only one page."""
+    mod = _load_referral_module()
     from pyrogram.types import InlineKeyboardMarkup
 
-    mod = _load_referral_module()
     kb = mod.build_referral_list_keyboard(page=0, total_pages=1)
 
     assert isinstance(kb, InlineKeyboardMarkup)
@@ -479,9 +582,9 @@ def test_build_referral_list_keyboard_no_nav_on_single_page():
 
 def test_build_referral_list_keyboard_shows_next_on_first_page():
     """First page of multi-page list shows Next but no Prev."""
+    mod = _load_referral_module()
     from pyrogram.types import InlineKeyboardMarkup
 
-    mod = _load_referral_module()
     kb = mod.build_referral_list_keyboard(page=0, total_pages=3)
 
     all_texts = [b.text for row in kb.inline_keyboard for b in row]
@@ -491,9 +594,9 @@ def test_build_referral_list_keyboard_shows_next_on_first_page():
 
 def test_build_referral_list_keyboard_shows_prev_on_last_page():
     """Last page of multi-page list shows Prev but no Next."""
+    mod = _load_referral_module()
     from pyrogram.types import InlineKeyboardMarkup
 
-    mod = _load_referral_module()
     kb = mod.build_referral_list_keyboard(page=2, total_pages=3)
 
     all_texts = [b.text for row in kb.inline_keyboard for b in row]
@@ -503,9 +606,9 @@ def test_build_referral_list_keyboard_shows_prev_on_last_page():
 
 def test_build_referral_list_keyboard_shows_both_nav_on_middle_page():
     """Middle page shows both Prev and Next buttons."""
+    mod = _load_referral_module()
     from pyrogram.types import InlineKeyboardMarkup
 
-    mod = _load_referral_module()
     kb = mod.build_referral_list_keyboard(page=1, total_pages=3)
 
     all_texts = [b.text for row in kb.inline_keyboard for b in row]

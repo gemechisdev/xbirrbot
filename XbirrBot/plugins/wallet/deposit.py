@@ -114,3 +114,31 @@ async def wallet_deposit_input(client, message: Message, _):
             [[InlineKeyboardButton(_["wallet_btn_back"], callback_data="wallet_main")]]
         ),
     )
+
+    # Notify both parties when a referral is activated by this deposit.
+    referral = result.get("referral_completed")
+    if referral:
+        xcoin_reward = referral["xcoin_reward"]
+        referrer_id = referral["referrer_id"]
+        referred_id = referral["referred_id"]
+        referred_name = (
+            f"{message.from_user.first_name} {message.from_user.last_name}".strip()
+            if message.from_user.last_name
+            else message.from_user.first_name or f"User {referred_id}"
+        )
+        # Notify the referred user (current user)
+        try:
+            await client.send_message(
+                referred_id,
+                _["referral_bonus_notif"].format(xcoin_reward),
+            )
+        except Exception:
+            LOGGER(__name__).warning("Could not notify referred user %s of referral bonus", referred_id)
+        # Notify the referrer
+        try:
+            await client.send_message(
+                referrer_id,
+                _["referral_bonus_notif_referrer"].format(referred_name, xcoin_reward),
+            )
+        except Exception:
+            LOGGER(__name__).warning("Could not notify referrer %s of referral bonus", referrer_id)
