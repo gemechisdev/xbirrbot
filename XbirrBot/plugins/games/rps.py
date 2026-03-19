@@ -7,6 +7,7 @@ import time
 from XbirrBot.logging import LOGGER
 from XbirrBot.utils.database import (
     add_user_transaction,
+    add_weekly_activity,
     adjust_user_balances,
     get_user_profile,
 )
@@ -29,12 +30,13 @@ except (ImportError, ModuleNotFoundError):
 
 RPS_ENTRY_FEE = 5.0
 RPS_XCOIN_ENTRY_FEE = 15.0  # 1 ETB = 3 XCoins → 5 ETB = 15 XCoins
-RPS_WIN_PRIZE_RANDOM = 9.0
-RPS_WIN_PRIZE_FRIEND = 8.0
+RPS_WIN_PRIZE_RANDOM = 8.0
+RPS_WIN_PRIZE_FRIEND = 9.0
 RPS_WIN_PRIZE_XCOIN = 10.0
 RPS_DRAW_PRIZE_ETB = 4.50
 RPS_DRAW_PRIZE_XCOIN = 5.0
 RPS_LOSS_CASHBACK = 0.50
+RPS_LOSS_CASHBACK_XCOIN = 1.5  # 0.50 ETB × 3 XCoins/ETB
 RPS_MOVE_TIMEOUT = 30      # seconds; enforced by asyncio timeout task
 RPS_INVITE_TIMEOUT = 1800  # 30 minutes; checked on accept
 
@@ -147,8 +149,8 @@ def _match_from_queue(state: dict) -> dict:
     game_id = "rps_" + secrets.token_hex(4)
     game = {
         "game_id": game_id,
-        "player_a": {"user_id": entry1["user_id"], "name": entry1["name"]},
-        "player_b": {"user_id": entry2["user_id"], "name": entry2["name"]},
+        "player_a": {"user_id": entry1["user_id"], "name": entry1["name"], "use_xcoin": entry1.get("use_xcoin", False)},
+        "player_b": {"user_id": entry2["user_id"], "name": entry2["name"], "use_xcoin": entry2.get("use_xcoin", False)},
         "move_a": None,
         "move_b": None,
         "status": "active",
@@ -254,8 +256,8 @@ async def accept_rps_invite(
         await adjust_balance_fn(friend_id, etb_delta=-RPS_ENTRY_FEE)
         await add_transaction_fn(friend_id, "RPS entry fee (invite)", RPS_ENTRY_FEE, "ETB", "completed")
 
-    inviter = {"user_id": invite["inviter_id"], "name": invite["inviter_name"]}
-    friend = {"user_id": friend_id, "name": friend_name}
+    inviter = {"user_id": invite["inviter_id"], "name": invite["inviter_name"], "use_xcoin": invite.get("use_xcoin", False)}
+    friend = {"user_id": friend_id, "name": friend_name, "use_xcoin": use_xcoin}
 
     game_id = "rps_" + secrets.token_hex(4)
     game = {
@@ -357,7 +359,7 @@ async def payout_rps_result(
     adjust_balance_fn=adjust_user_balances,
     add_transaction_fn=add_user_transaction,
     notify_user_fn=None,
-    payout_xcoin: bool = False,
+    add_leaderboard_fn=add_weekly_activity,
 ) -> dict:
     game = state.get("games", {}).get(game_id)
     if game is None:
@@ -368,53 +370,64 @@ async def payout_rps_result(
     if game["status"] == "won":
         winner_id = game["winner_user_id"]
         loser_id = game["loser_user_id"]
-        winner_name = (
-            game["player_a"]["name"]
-            if game["player_a"]["user_id"] == winner_id
-            else game["player_b"]["name"]
-        )
 
-        if mode == "random":
-            await adjust_balance_fn(winner_id, etb_delta=RPS_WIN_PRIZE_RANDOM)
-            await add_transaction_fn(winner_id, "RPS win prize", RPS_WIN_PRIZE_RANDOM, "ETB", "completed")
-        elif payout_xcoin:
+        if game["player_a"]["user_id"] == winner_id:
+            winner_player = game["player_a"]
+            loser_player = game["player_b"]
+        else:
+            winner_player = game["player_b"]
+            loser_player = game["player_a"]
+
+        winner_name = winner_player["name"]
+        winner_used_xcoin = winner_player.get("use_xcoin", False)
+        loser_used_xcoin = loser_player.get("use_xcoin", False)
+
+        if winner_used_xcoin:
             await adjust_balance_fn(winner_id, xcoin_delta=RPS_WIN_PRIZE_XCOIN)
             await add_transaction_fn(winner_id, "RPS win prize", RPS_WIN_PRIZE_XCOIN, "XCOIN", "completed")
+            prize_label = f"{RPS_WIN_PRIZE_XCOIN:.0f} XCoin"
+            etb_won = 0.0
         else:
-            await adjust_balance_fn(winner_id, etb_delta=RPS_WIN_PRIZE_FRIEND)
-            await add_transaction_fn(winner_id, "RPS win prize", RPS_WIN_PRIZE_FRIEND, "ETB", "completed")
+            prize_etb = RPS_WIN_PRIZE_RANDOM if mode == "random" else RPS_WIN_PRIZE_FRIEND
+            await adjust_balance_fn(winner_id, etb_delta=prize_etb)
+            await add_transaction_fn(winner_id, "RPS win prize", prize_etb, "ETB", "completed")
+            prize_label = f"{prize_etb:.2f} ETB"
+            etb_won = prize_etb
 
-        await adjust_balance_fn(loser_id, etb_delta=RPS_LOSS_CASHBACK)
-        await add_transaction_fn(loser_id, "RPS loss cashback", RPS_LOSS_CASHBACK, "ETB", "completed")
+        if loser_used_xcoin:
+            await adjust_balance_fn(loser_id, xcoin_delta=RPS_LOSS_CASHBACK_XCOIN)
+            await add_transaction_fn(loser_id, "RPS loss cashback", RPS_LOSS_CASHBACK_XCOIN, "XCOIN", "completed")
+            cashback_label = f"{RPS_LOSS_CASHBACK_XCOIN:.1f} XCoin"
+        else:
+            await adjust_balance_fn(loser_id, etb_delta=RPS_LOSS_CASHBACK)
+            await add_transaction_fn(loser_id, "RPS loss cashback", RPS_LOSS_CASHBACK, "ETB", "completed")
+            cashback_label = f"{RPS_LOSS_CASHBACK:.2f} ETB"
+
+        if add_leaderboard_fn:
+            await add_leaderboard_fn(winner_id, etb_won=etb_won, games_played=1)
+            await add_leaderboard_fn(loser_id, etb_won=0.0, games_played=1)
 
         if notify_user_fn:
-            prize_label = (
-                f"{RPS_WIN_PRIZE_XCOIN:.0f} XCoin"
-                if (mode == "friend" and payout_xcoin)
-                else f"{RPS_WIN_PRIZE_RANDOM if mode == 'random' else RPS_WIN_PRIZE_FRIEND:.2f} ETB"
-            )
             await notify_user_fn(winner_id, f"🏆 You won! Prize: {prize_label}")
             await notify_user_fn(
                 loser_id,
-                f"😔 {winner_name} won. You get {RPS_LOSS_CASHBACK:.2f} ETB cashback.",
+                f"😔 {winner_name} won. You get {cashback_label} cashback.",
             )
 
     elif game["status"] == "draw":
-        players = [game["player_a"], game["player_b"]]
-        for player in players:
+        for player in (game["player_a"], game["player_b"]):
             pid = player["user_id"]
-            if payout_xcoin:
+            if player.get("use_xcoin", False):
                 await adjust_balance_fn(pid, xcoin_delta=RPS_DRAW_PRIZE_XCOIN)
                 await add_transaction_fn(pid, "RPS draw prize", RPS_DRAW_PRIZE_XCOIN, "XCOIN", "completed")
+                prize_label = f"{RPS_DRAW_PRIZE_XCOIN:.0f} XCoin"
             else:
                 await adjust_balance_fn(pid, etb_delta=RPS_DRAW_PRIZE_ETB)
                 await add_transaction_fn(pid, "RPS draw prize", RPS_DRAW_PRIZE_ETB, "ETB", "completed")
+                prize_label = f"{RPS_DRAW_PRIZE_ETB:.2f} ETB"
+            if add_leaderboard_fn:
+                await add_leaderboard_fn(pid, etb_won=0.0, games_played=1)
             if notify_user_fn:
-                prize_label = (
-                    f"{RPS_DRAW_PRIZE_XCOIN:.0f} XCoin"
-                    if payout_xcoin
-                    else f"{RPS_DRAW_PRIZE_ETB:.2f} ETB"
-                )
                 await notify_user_fn(pid, f"🤝 It's a draw! You get {prize_label}.")
 
     return {"status": "paid", "outcome": game["status"]}
@@ -427,6 +440,7 @@ async def forfeit_rps_game(
     adjust_balance_fn=adjust_user_balances,
     add_transaction_fn=add_user_transaction,
     notify_user_fn=None,
+    add_leaderboard_fn=add_weekly_activity,
 ) -> dict:
     game = state.get("games", {}).get(game_id)
     if game is None:
@@ -444,27 +458,45 @@ async def forfeit_rps_game(
     game["loser_user_id"] = loser["user_id"]
 
     mode = game["mode"]
-    if mode == "random":
-        prize = RPS_WIN_PRIZE_RANDOM
-        currency = "ETB"
-        await adjust_balance_fn(winner["user_id"], etb_delta=prize)
+    winner_used_xcoin = winner.get("use_xcoin", False)
+    loser_used_xcoin = loser.get("use_xcoin", False)
+
+    if winner_used_xcoin:
+        prize = RPS_WIN_PRIZE_XCOIN
+        currency = "XCOIN"
+        await adjust_balance_fn(winner["user_id"], xcoin_delta=prize)
+        prize_label = f"{prize:.0f} XCoin"
+        etb_won = 0.0
     else:
-        prize = RPS_WIN_PRIZE_FRIEND
+        prize = RPS_WIN_PRIZE_RANDOM if mode == "random" else RPS_WIN_PRIZE_FRIEND
         currency = "ETB"
         await adjust_balance_fn(winner["user_id"], etb_delta=prize)
+        prize_label = f"{prize:.2f} ETB"
+        etb_won = prize
 
     await add_transaction_fn(winner["user_id"], "RPS win prize (forfeit)", prize, currency, "completed")
-    await adjust_balance_fn(loser["user_id"], etb_delta=RPS_LOSS_CASHBACK)
-    await add_transaction_fn(loser["user_id"], "RPS loss cashback (forfeit)", RPS_LOSS_CASHBACK, "ETB", "completed")
+
+    if loser_used_xcoin:
+        await adjust_balance_fn(loser["user_id"], xcoin_delta=RPS_LOSS_CASHBACK_XCOIN)
+        await add_transaction_fn(loser["user_id"], "RPS loss cashback (forfeit)", RPS_LOSS_CASHBACK_XCOIN, "XCOIN", "completed")
+        cashback_label = f"{RPS_LOSS_CASHBACK_XCOIN:.1f} XCoin"
+    else:
+        await adjust_balance_fn(loser["user_id"], etb_delta=RPS_LOSS_CASHBACK)
+        await add_transaction_fn(loser["user_id"], "RPS loss cashback (forfeit)", RPS_LOSS_CASHBACK, "ETB", "completed")
+        cashback_label = f"{RPS_LOSS_CASHBACK:.2f} ETB"
+
+    if add_leaderboard_fn:
+        await add_leaderboard_fn(winner["user_id"], etb_won=etb_won, games_played=1)
+        await add_leaderboard_fn(loser["user_id"], etb_won=0.0, games_played=1)
 
     if notify_user_fn:
         await notify_user_fn(
             winner["user_id"],
-            f"🏆 Your opponent timed out. You win {prize:.2f} {currency}!",
+            f"🏆 Your opponent timed out. You win {prize_label}!",
         )
         await notify_user_fn(
             loser["user_id"],
-            f"⏰ You ran out of time. {RPS_LOSS_CASHBACK:.2f} ETB cashback added.",
+            f"⏰ You ran out of time. {cashback_label} cashback added.",
         )
 
     return {"status": "paid", "outcome": "forfeit"}
@@ -477,7 +509,7 @@ async def double_forfeit_rps_game(
     add_transaction_fn=add_user_transaction,
     notify_user_fn=None,
 ) -> dict:
-    """Both players timed out without picking — full refund to each."""
+    """Both players timed out without picking — full refund to each in their payment currency."""
     game = state.get("games", {}).get(game_id)
     if game is None:
         return {"status": "failed", "reason": "Game not found."}
@@ -485,14 +517,18 @@ async def double_forfeit_rps_game(
     game["status"] = "cancelled"
 
     for player_key in ("player_a", "player_b"):
-        pid = game[player_key]["user_id"]
-        await adjust_balance_fn(pid, etb_delta=RPS_ENTRY_FEE)
-        await add_transaction_fn(pid, "RPS refund (both timed out)", RPS_ENTRY_FEE, "ETB", "completed")
-        if notify_user_fn:
-            await notify_user_fn(
-                pid,
-                f"⏱ Both players ran out of time. Full refund: {RPS_ENTRY_FEE:.0f} ETB.",
-            )
+        player = game[player_key]
+        pid = player["user_id"]
+        if player.get("use_xcoin", False):
+            await adjust_balance_fn(pid, xcoin_delta=RPS_XCOIN_ENTRY_FEE)
+            await add_transaction_fn(pid, "RPS refund (both timed out)", RPS_XCOIN_ENTRY_FEE, "XCoin", "completed")
+            if notify_user_fn:
+                await notify_user_fn(pid, f"⏱ Both players ran out of time. Full refund: {RPS_XCOIN_ENTRY_FEE:.0f} 🪙.")
+        else:
+            await adjust_balance_fn(pid, etb_delta=RPS_ENTRY_FEE)
+            await add_transaction_fn(pid, "RPS refund (both timed out)", RPS_ENTRY_FEE, "ETB", "completed")
+            if notify_user_fn:
+                await notify_user_fn(pid, f"⏱ Both players ran out of time. Full refund: {RPS_ENTRY_FEE:.0f} ETB.")
 
     return {"status": "refunded", "outcome": "cancelled"}
 
@@ -508,17 +544,19 @@ if app is not None:
         await callback_query.answer()
         await callback_query.edit_message_text(
             "✂️ <b>Rock-Paper-Scissors</b>\n\n"
-            f"Entry fee: {RPS_ENTRY_FEE:.0f} ETB\n\n"
+            f"Entry fee: {RPS_ENTRY_FEE:.0f} ETB or {RPS_XCOIN_ENTRY_FEE:.0f} 🪙\n\n"
             "Prize:\n"
-            f"• Win (random): <b>{RPS_WIN_PRIZE_RANDOM:.0f} ETB</b>\n"
-            f"• Win (friend invite): <b>{RPS_WIN_PRIZE_FRIEND:.0f} ETB</b> or "
-            f"<b>{RPS_WIN_PRIZE_XCOIN:.0f} XCoins 🪙</b>\n"
-            f"• Draw: <b>{RPS_DRAW_PRIZE_ETB:.2f} ETB</b> each (or {RPS_DRAW_PRIZE_XCOIN:.0f} 🪙)\n"
-            f"• Loss cashback: <b>+{RPS_LOSS_CASHBACK:.2f} ETB</b> auto\n\n"
+            f"• 🎲 Random match — win <b>{RPS_WIN_PRIZE_RANDOM:.0f} ETB</b> "
+            f"or <b>{RPS_WIN_PRIZE_XCOIN:.0f} XCoin 🪙</b>\n"
+            f"• 👥 Friend invite — win <b>{RPS_WIN_PRIZE_FRIEND:.0f} ETB</b> "
+            f"or <b>{RPS_WIN_PRIZE_XCOIN:.0f} XCoin 🪙</b>\n"
+            f"• 🤝 Draw: <b>{RPS_DRAW_PRIZE_ETB:.2f} ETB</b> or <b>{RPS_DRAW_PRIZE_XCOIN:.0f} 🪙</b> each\n"
+            f"• 😔 Loss cashback: <b>+{RPS_LOSS_CASHBACK:.2f} ETB</b> or <b>+{RPS_LOSS_CASHBACK_XCOIN:.1f} 🪙</b>\n\n"
             "How to play:\n"
             "• Both players pick simultaneously (30 sec)\n"
             "• Neither sees the other's choice until both have picked\n"
-            "• If one player doesn't pick in 30s — forfeit (opponent wins)",
+            "• If one player doesn't pick in 30s — forfeit (opponent wins)\n\n"
+            "<i>💡 Payout currency matches your entry fee currency.</i>",
             reply_markup=InlineKeyboardMarkup(
                 [
                     [InlineKeyboardButton("👤 Random opponent", callback_data="rps_random")],
@@ -850,3 +888,34 @@ if app is not None:
             game["messages"][inviter_id] = sent_inviter.id
         except Exception as exc:
             LOGGER(__name__).warning("Could not notify inviter %s: %s", inviter_id, exc)
+
+    @app.on_message(filters.command(["rps", "rockpaperscissors"]) & filters.private)
+    async def rps_command(client, message):
+        """Handle /rps and /rockpaperscissors commands — show the RPS game menu."""
+        from pyrogram.types import Message as _Message
+        await message.reply_text(
+            "✂️ <b>Rock-Paper-Scissors</b>\n\n"
+            f"Entry fee: {RPS_ENTRY_FEE:.0f} ETB or {RPS_XCOIN_ENTRY_FEE:.0f} 🪙\n\n"
+            "Prize:\n"
+            f"• 🎲 Random match — win <b>{RPS_WIN_PRIZE_RANDOM:.0f} ETB</b> "
+            f"or <b>{RPS_WIN_PRIZE_XCOIN:.0f} XCoin 🪙</b>\n"
+            f"• 👥 Friend invite — win <b>{RPS_WIN_PRIZE_FRIEND:.0f} ETB</b> "
+            f"or <b>{RPS_WIN_PRIZE_XCOIN:.0f} XCoin 🪙</b>\n"
+            f"• 🤝 Draw: <b>{RPS_DRAW_PRIZE_ETB:.2f} ETB</b> or <b>{RPS_DRAW_PRIZE_XCOIN:.0f} 🪙</b> each\n"
+            f"• 😔 Loss cashback: <b>+{RPS_LOSS_CASHBACK:.2f} ETB</b> or <b>+{RPS_LOSS_CASHBACK_XCOIN:.1f} 🪙</b>\n\n"
+            "How to play:\n"
+            "• Both players pick simultaneously (30 sec)\n"
+            "• Neither sees the other's choice until both have picked\n"
+            "• If one player doesn't pick in 30s — forfeit (opponent wins)\n\n"
+            "<i>💡 Payout currency matches your entry fee currency.</i>",
+            reply_markup=InlineKeyboardMarkup(
+                [
+                    [InlineKeyboardButton("👤 Random opponent", callback_data="rps_random")],
+                    [InlineKeyboardButton("🔗 Invite a friend", callback_data="rps_invite")],
+                    [
+                        InlineKeyboardButton("🔙 Games", callback_data="games_main"),
+                        InlineKeyboardButton("🏠 Main menu", callback_data="start_back"),
+                    ],
+                ]
+            ),
+        )

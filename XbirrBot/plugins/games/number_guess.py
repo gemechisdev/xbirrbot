@@ -9,6 +9,7 @@ import time
 from XbirrBot.logging import LOGGER
 from XbirrBot.utils.database import (
     add_user_transaction,
+    add_weekly_activity,
     adjust_user_balances,
     get_user_profile,
 )
@@ -32,12 +33,13 @@ except (ImportError, ModuleNotFoundError):
 
 NG_ENTRY_FEE = 5.0
 NG_XCOIN_ENTRY_FEE = 15.0  # 1 ETB = 3 XCoins → 5 ETB = 15 XCoins
-NG_WIN_PRIZE_RANDOM = 9.0
-NG_WIN_PRIZE_FRIEND = 8.0
+NG_WIN_PRIZE_RANDOM = 8.0
+NG_WIN_PRIZE_FRIEND = 9.0
 NG_WIN_PRIZE_XCOIN = 10.0
 NG_DRAW_PRIZE_ETB = 4.50
 NG_DRAW_PRIZE_XCOIN = 5.0
 NG_LOSS_CASHBACK = 0.50
+NG_LOSS_CASHBACK_XCOIN = 1.5  # 0.50 ETB × 3 XCoins/ETB
 NG_GUESS_TIMEOUT = 60      # seconds; enforced by asyncio timeout task
 NG_INVITE_TIMEOUT = 1800   # 30 minutes; checked on accept
 NG_RANGE_MIN = 1
@@ -148,8 +150,8 @@ def _match_from_queue(state: dict) -> dict:
     game_id = "ng_" + secrets.token_hex(4)
     game = {
         "game_id": game_id,
-        "player_a": {"user_id": entry1["user_id"], "name": entry1["name"]},
-        "player_b": {"user_id": entry2["user_id"], "name": entry2["name"]},
+        "player_a": {"user_id": entry1["user_id"], "name": entry1["name"], "use_xcoin": entry1.get("use_xcoin", False)},
+        "player_b": {"user_id": entry2["user_id"], "name": entry2["name"], "use_xcoin": entry2.get("use_xcoin", False)},
         "guess_a": None,
         "guess_b": None,
         "secret": None,
@@ -271,8 +273,8 @@ async def accept_ng_invite(
     game_id = "ng_" + secrets.token_hex(4)
     game = {
         "game_id": game_id,
-        "player_a": {"user_id": invite["inviter_id"], "name": invite["inviter_name"]},
-        "player_b": {"user_id": friend_id, "name": friend_name},
+        "player_a": {"user_id": invite["inviter_id"], "name": invite["inviter_name"], "use_xcoin": invite.get("use_xcoin", False)},
+        "player_b": {"user_id": friend_id, "name": friend_name, "use_xcoin": use_xcoin},
         "guess_a": None,
         "guess_b": None,
         "secret": None,
@@ -380,7 +382,7 @@ async def payout_ng_result(
     adjust_balance_fn=adjust_user_balances,
     add_transaction_fn=add_user_transaction,
     notify_user_fn=None,
-    payout_xcoin: bool = False,
+    add_leaderboard_fn=add_weekly_activity,
 ) -> dict:
     game = state.get("games", {}).get(game_id)
     if game is None:
@@ -391,64 +393,76 @@ async def payout_ng_result(
     if game["status"] == "won":
         winner_id = game["winner_user_id"]
         loser_id = game["loser_user_id"]
-        winner_name = (
-            game["player_a"]["name"]
-            if game["player_a"]["user_id"] == winner_id
-            else game["player_b"]["name"]
-        )
 
-        if mode == "random":
-            await adjust_balance_fn(winner_id, etb_delta=NG_WIN_PRIZE_RANDOM)
-            await add_transaction_fn(
-                winner_id, "Number Guess win prize", NG_WIN_PRIZE_RANDOM, "ETB", "completed"
-            )
-        elif payout_xcoin:
+        if game["player_a"]["user_id"] == winner_id:
+            winner_player = game["player_a"]
+            loser_player = game["player_b"]
+        else:
+            winner_player = game["player_b"]
+            loser_player = game["player_a"]
+
+        winner_name = winner_player["name"]
+        winner_used_xcoin = winner_player.get("use_xcoin", False)
+        loser_used_xcoin = loser_player.get("use_xcoin", False)
+
+        if winner_used_xcoin:
             await adjust_balance_fn(winner_id, xcoin_delta=NG_WIN_PRIZE_XCOIN)
             await add_transaction_fn(
                 winner_id, "Number Guess win prize", NG_WIN_PRIZE_XCOIN, "XCOIN", "completed"
             )
+            prize_label = f"{NG_WIN_PRIZE_XCOIN:.0f} XCoin"
+            etb_won = 0.0
         else:
-            await adjust_balance_fn(winner_id, etb_delta=NG_WIN_PRIZE_FRIEND)
+            prize_etb = NG_WIN_PRIZE_RANDOM if mode == "random" else NG_WIN_PRIZE_FRIEND
+            await adjust_balance_fn(winner_id, etb_delta=prize_etb)
             await add_transaction_fn(
-                winner_id, "Number Guess win prize", NG_WIN_PRIZE_FRIEND, "ETB", "completed"
+                winner_id, "Number Guess win prize", prize_etb, "ETB", "completed"
             )
+            prize_label = f"{prize_etb:.2f} ETB"
+            etb_won = prize_etb
 
-        await adjust_balance_fn(loser_id, etb_delta=NG_LOSS_CASHBACK)
-        await add_transaction_fn(
-            loser_id, "Number Guess loss cashback", NG_LOSS_CASHBACK, "ETB", "completed"
-        )
+        if loser_used_xcoin:
+            await adjust_balance_fn(loser_id, xcoin_delta=NG_LOSS_CASHBACK_XCOIN)
+            await add_transaction_fn(
+                loser_id, "Number Guess loss cashback", NG_LOSS_CASHBACK_XCOIN, "XCOIN", "completed"
+            )
+            cashback_label = f"{NG_LOSS_CASHBACK_XCOIN:.1f} XCoin"
+        else:
+            await adjust_balance_fn(loser_id, etb_delta=NG_LOSS_CASHBACK)
+            await add_transaction_fn(
+                loser_id, "Number Guess loss cashback", NG_LOSS_CASHBACK, "ETB", "completed"
+            )
+            cashback_label = f"{NG_LOSS_CASHBACK:.2f} ETB"
+
+        if add_leaderboard_fn:
+            await add_leaderboard_fn(winner_id, etb_won=etb_won, games_played=1)
+            await add_leaderboard_fn(loser_id, etb_won=0.0, games_played=1)
 
         if notify_user_fn:
-            prize_label = (
-                f"{NG_WIN_PRIZE_XCOIN:.0f} XCoin"
-                if (mode == "friend" and payout_xcoin)
-                else f"{NG_WIN_PRIZE_RANDOM if mode == 'random' else NG_WIN_PRIZE_FRIEND:.2f} ETB"
-            )
             await notify_user_fn(winner_id, f"🏆 You won! Prize: {prize_label}")
             await notify_user_fn(
                 loser_id,
-                f"😔 {winner_name} won. You get {NG_LOSS_CASHBACK:.2f} ETB cashback.",
+                f"😔 {winner_name} won. You get {cashback_label} cashback.",
             )
 
     elif game["status"] == "draw":
         for player in (game["player_a"], game["player_b"]):
             pid = player["user_id"]
-            if payout_xcoin:
+            if player.get("use_xcoin", False):
                 await adjust_balance_fn(pid, xcoin_delta=NG_DRAW_PRIZE_XCOIN)
                 await add_transaction_fn(
                     pid, "Number Guess draw prize", NG_DRAW_PRIZE_XCOIN, "XCOIN", "completed"
                 )
+                prize_label = f"{NG_DRAW_PRIZE_XCOIN:.0f} XCoin"
             else:
                 await adjust_balance_fn(pid, etb_delta=NG_DRAW_PRIZE_ETB)
                 await add_transaction_fn(
                     pid, "Number Guess draw prize", NG_DRAW_PRIZE_ETB, "ETB", "completed"
                 )
+                prize_label = f"{NG_DRAW_PRIZE_ETB:.2f} ETB"
+            if add_leaderboard_fn:
+                await add_leaderboard_fn(pid, etb_won=0.0, games_played=1)
             if notify_user_fn:
-                prize_label = (
-                    f"{NG_DRAW_PRIZE_XCOIN:.0f} XCoin"
-                    if payout_xcoin
-                    else f"{NG_DRAW_PRIZE_ETB:.2f} ETB"
-                )
                 await notify_user_fn(pid, f"🤝 It's a draw! You get {prize_label}.")
 
     return {"status": "paid", "outcome": game["status"]}
@@ -461,6 +475,7 @@ async def forfeit_ng_game(
     adjust_balance_fn=adjust_user_balances,
     add_transaction_fn=add_user_transaction,
     notify_user_fn=None,
+    add_leaderboard_fn=add_weekly_activity,
 ) -> dict:
     """One player timed out — the other wins by forfeit."""
     game = state.get("games", {}).get(game_id)
@@ -479,30 +494,46 @@ async def forfeit_ng_game(
     game["loser_user_id"] = loser["user_id"]
 
     mode = game["mode"]
-    prize = NG_WIN_PRIZE_RANDOM if mode == "random" else NG_WIN_PRIZE_FRIEND
-    currency = "ETB"
-    await adjust_balance_fn(winner["user_id"], etb_delta=prize)
+    winner_used_xcoin = winner.get("use_xcoin", False)
+    loser_used_xcoin = loser.get("use_xcoin", False)
+
+    if winner_used_xcoin:
+        prize = NG_WIN_PRIZE_XCOIN
+        currency = "XCOIN"
+        await adjust_balance_fn(winner["user_id"], xcoin_delta=prize)
+        prize_label = f"{prize:.0f} XCoin"
+        etb_won = 0.0
+    else:
+        prize = NG_WIN_PRIZE_RANDOM if mode == "random" else NG_WIN_PRIZE_FRIEND
+        currency = "ETB"
+        await adjust_balance_fn(winner["user_id"], etb_delta=prize)
+        prize_label = f"{prize:.2f} ETB"
+        etb_won = prize
+
     await add_transaction_fn(
         winner["user_id"], "Number Guess win prize (forfeit)", prize, currency, "completed"
     )
-    await adjust_balance_fn(loser["user_id"], etb_delta=NG_LOSS_CASHBACK)
-    await add_transaction_fn(
-        loser["user_id"],
-        "Number Guess loss cashback (forfeit)",
-        NG_LOSS_CASHBACK,
-        "ETB",
-        "completed",
-    )
+
+    if loser_used_xcoin:
+        await adjust_balance_fn(loser["user_id"], xcoin_delta=NG_LOSS_CASHBACK_XCOIN)
+        await add_transaction_fn(
+            loser["user_id"], "Number Guess loss cashback (forfeit)", NG_LOSS_CASHBACK_XCOIN, "XCOIN", "completed"
+        )
+        cashback_label = f"{NG_LOSS_CASHBACK_XCOIN:.1f} XCoin"
+    else:
+        await adjust_balance_fn(loser["user_id"], etb_delta=NG_LOSS_CASHBACK)
+        await add_transaction_fn(
+            loser["user_id"], "Number Guess loss cashback (forfeit)", NG_LOSS_CASHBACK, "ETB", "completed"
+        )
+        cashback_label = f"{NG_LOSS_CASHBACK:.2f} ETB"
+
+    if add_leaderboard_fn:
+        await add_leaderboard_fn(winner["user_id"], etb_won=etb_won, games_played=1)
+        await add_leaderboard_fn(loser["user_id"], etb_won=0.0, games_played=1)
 
     if notify_user_fn:
-        await notify_user_fn(
-            winner["user_id"],
-            f"🏆 Your opponent timed out. You win {prize:.2f} {currency}!",
-        )
-        await notify_user_fn(
-            loser["user_id"],
-            f"⏰ You ran out of time. {NG_LOSS_CASHBACK:.2f} ETB cashback added.",
-        )
+        await notify_user_fn(winner["user_id"], f"🏆 Your opponent timed out. You win {prize_label}!")
+        await notify_user_fn(loser["user_id"], f"⏰ You ran out of time. {cashback_label} cashback added.")
 
     return {"status": "paid", "outcome": "forfeit"}
 
@@ -514,7 +545,7 @@ async def double_forfeit_ng_game(
     add_transaction_fn=add_user_transaction,
     notify_user_fn=None,
 ) -> dict:
-    """Both players timed out without guessing — full refund to each."""
+    """Both players timed out without guessing — full refund in their payment currency."""
     game = state.get("games", {}).get(game_id)
     if game is None:
         return {"status": "failed", "reason": "Game not found."}
@@ -522,16 +553,18 @@ async def double_forfeit_ng_game(
     game["status"] = "cancelled"
 
     for player_key in ("player_a", "player_b"):
-        pid = game[player_key]["user_id"]
-        await adjust_balance_fn(pid, etb_delta=NG_ENTRY_FEE)
-        await add_transaction_fn(
-            pid, "Number Guess refund (both timed out)", NG_ENTRY_FEE, "ETB", "completed"
-        )
-        if notify_user_fn:
-            await notify_user_fn(
-                pid,
-                f"⏱ Both players ran out of time. Full refund: {NG_ENTRY_FEE:.0f} ETB.",
-            )
+        player = game[player_key]
+        pid = player["user_id"]
+        if player.get("use_xcoin", False):
+            await adjust_balance_fn(pid, xcoin_delta=NG_XCOIN_ENTRY_FEE)
+            await add_transaction_fn(pid, "Number Guess refund (both timed out)", NG_XCOIN_ENTRY_FEE, "XCoin", "completed")
+            if notify_user_fn:
+                await notify_user_fn(pid, f"⏱ Both players ran out of time. Full refund: {NG_XCOIN_ENTRY_FEE:.0f} 🪙.")
+        else:
+            await adjust_balance_fn(pid, etb_delta=NG_ENTRY_FEE)
+            await add_transaction_fn(pid, "Number Guess refund (both timed out)", NG_ENTRY_FEE, "ETB", "completed")
+            if notify_user_fn:
+                await notify_user_fn(pid, f"⏱ Both players ran out of time. Full refund: {NG_ENTRY_FEE:.0f} ETB.")
 
     return {"status": "refunded", "outcome": "cancelled"}
 
