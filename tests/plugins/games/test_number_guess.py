@@ -26,6 +26,7 @@ def _load_ng_module():
     fake_db.add_user_transaction = _noop
     fake_db.adjust_user_balances = _noop
     fake_db.get_user_profile = _noop
+    fake_db.add_weekly_activity = _noop
     sys.modules["XbirrBot.utils.database"] = fake_db
 
     # Provide XbirrBot.logging so LOGGER can be imported outside try/except
@@ -47,8 +48,8 @@ def _fresh_state():
 def _make_active_game(state, game_id="ng_test01"):
     game = {
         "game_id": game_id,
-        "player_a": {"user_id": 1, "name": "Alice"},
-        "player_b": {"user_id": 2, "name": "Bob"},
+        "player_a": {"user_id": 1, "name": "Alice", "use_xcoin": False},
+        "player_b": {"user_id": 2, "name": "Bob", "use_xcoin": False},
         "guess_a": None,
         "guess_b": None,
         "secret": None,
@@ -561,7 +562,6 @@ def test_payout_win_friend_etb():
             "ng_test01",
             state=state,
             adjust_balance_fn=adjust,
-            payout_xcoin=False,
         )
     )
     assert credits[2] == ng.NG_WIN_PRIZE_FRIEND
@@ -576,6 +576,8 @@ def test_payout_win_friend_xcoin():
     game["mode"] = "friend"
     game["winner_user_id"] = 1
     game["loser_user_id"] = 2
+    # Winner (player_a, user 1) paid with XCoin
+    game["player_a"]["use_xcoin"] = True
 
     credits = {}
 
@@ -587,7 +589,6 @@ def test_payout_win_friend_xcoin():
             "ng_test01",
             state=state,
             adjust_balance_fn=adjust,
-            payout_xcoin=True,
         )
     )
     assert credits[1] == ng.NG_WIN_PRIZE_XCOIN
@@ -610,7 +611,6 @@ def test_payout_draw_etb():
             "ng_test01",
             state=state,
             adjust_balance_fn=adjust,
-            payout_xcoin=False,
         )
     )
     assert credits[1] == ng.NG_DRAW_PRIZE_ETB
@@ -622,6 +622,9 @@ def test_payout_draw_xcoin():
     state = _fresh_state()
     game = _make_active_game(state)
     game["status"] = "draw"
+    # Both players paid with XCoin
+    game["player_a"]["use_xcoin"] = True
+    game["player_b"]["use_xcoin"] = True
 
     credits = {}
 
@@ -633,7 +636,6 @@ def test_payout_draw_xcoin():
             "ng_test01",
             state=state,
             adjust_balance_fn=adjust,
-            payout_xcoin=True,
         )
     )
     assert credits[1] == ng.NG_DRAW_PRIZE_XCOIN

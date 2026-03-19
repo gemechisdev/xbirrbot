@@ -24,6 +24,7 @@ def _load_xo_module():
     fake_db.add_user_transaction = _noop
     fake_db.adjust_user_balances = _noop
     fake_db.get_user_profile = _noop
+    fake_db.add_weekly_activity = _noop
     sys.modules["XbirrBot.utils.database"] = fake_db
 
     # Provide XbirrBot.logging so LOGGER can be imported outside try/except
@@ -465,8 +466,8 @@ def test_cancel_invite_refunds_inviter():
 def _make_active_game(xo, game_id="xo_test1", mode="random"):
     game = {
         "game_id": game_id,
-        "player_x": {"user_id": 100, "name": "Alice"},
-        "player_o": {"user_id": 200, "name": "Bob"},
+        "player_x": {"user_id": 100, "name": "Alice", "use_xcoin": False},
+        "player_o": {"user_id": 200, "name": "Bob", "use_xcoin": False},
         "board": [None] * 9,
         "current_turn": "X",
         "status": "active",
@@ -582,8 +583,8 @@ def test_payout_win_random_credits_winner_and_cashback():
         )
     )
     assert result == {"status": "paid", "outcome": "won"}
-    # Winner gets 9 ETB (random)
-    assert (100, 9.0, 0) in adjustments
+    # Winner gets 8 ETB (random)
+    assert (100, 8.0, 0) in adjustments
     # Loser gets 0.50 cashback
     assert (200, 0.5, 0) in adjustments
 
@@ -595,6 +596,8 @@ def test_payout_win_friend_xcoin():
     game["status"] = "won"
     game["winner_user_id"] = 100
     game["loser_user_id"] = 200
+    # Winner paid with XCoin
+    game["player_x"]["use_xcoin"] = True
     state["games"]["xo_test1"] = game
     adjustments = []
 
@@ -610,12 +613,11 @@ def test_payout_win_friend_xcoin():
             state=state,
             adjust_balance_fn=adjust,
             add_transaction_fn=add_tx,
-            payout_xcoin=True,
         )
     )
     # Winner gets 10 XCoin
     assert (100, 0, 10.0) in adjustments
-    # Loser gets 0.50 ETB cashback
+    # Loser (ETB payer) gets 0.50 ETB cashback
     assert (200, 0.5, 0) in adjustments
 
 
@@ -711,7 +713,7 @@ def test_forfeit_pays_winner_and_cashback_to_loser():
     assert game["status"] == "forfeit"
     assert game["winner_user_id"] == 200
     assert game["loser_user_id"] == 100
-    # Winner (O, user 200) gets 9 ETB for random mode
-    assert (200, 9.0) in adjustments
+    # Winner (O, user 200) gets 8 ETB for random mode
+    assert (200, 8.0) in adjustments
     # Loser (X, user 100) gets cashback
     assert (100, 0.5) in adjustments

@@ -24,6 +24,7 @@ def _load_rps_module():
     fake_db.add_user_transaction = _noop
     fake_db.adjust_user_balances = _noop
     fake_db.get_user_profile = _noop
+    fake_db.add_weekly_activity = _noop
     sys.modules["XbirrBot.utils.database"] = fake_db
 
     # Provide XbirrBot.logging so LOGGER can be imported outside try/except
@@ -459,8 +460,8 @@ def test_cancel_invite_refunds_inviter():
 def _make_active_game(rps, game_id="rps_test1", mode="random"):
     return {
         "game_id": game_id,
-        "player_a": {"user_id": 100, "name": "Alice"},
-        "player_b": {"user_id": 200, "name": "Bob"},
+        "player_a": {"user_id": 100, "name": "Alice", "use_xcoin": False},
+        "player_b": {"user_id": 200, "name": "Bob", "use_xcoin": False},
         "move_a": None,
         "move_b": None,
         "status": "active",
@@ -603,7 +604,7 @@ def test_payout_win_random_credits_winner_and_cashback():
         )
     )
     assert result == {"status": "paid", "outcome": "won"}
-    assert (100, 9.0, 0) in adjustments   # winner gets 9 ETB (random)
+    assert (100, 8.0, 0) in adjustments   # winner gets 8 ETB (random)
     assert (200, 0.5, 0) in adjustments   # loser gets 0.50 cashback
 
 
@@ -629,10 +630,9 @@ def test_payout_win_friend_etb():
             state=state,
             adjust_balance_fn=adjust,
             add_transaction_fn=add_tx,
-            payout_xcoin=False,
         )
     )
-    assert (100, 8.0, 0) in adjustments   # winner gets 8 ETB (friend)
+    assert (100, 9.0, 0) in adjustments   # winner gets 9 ETB (friend)
     assert (200, 0.5, 0) in adjustments
 
 
@@ -643,6 +643,8 @@ def test_payout_win_friend_xcoin():
     game["status"] = "won"
     game["winner_user_id"] = 100
     game["loser_user_id"] = 200
+    # Winner paid with XCoin
+    game["player_a"]["use_xcoin"] = True
     state["games"]["rps_test1"] = game
     adjustments = []
 
@@ -658,11 +660,10 @@ def test_payout_win_friend_xcoin():
             state=state,
             adjust_balance_fn=adjust,
             add_transaction_fn=add_tx,
-            payout_xcoin=True,
         )
     )
     assert (100, 0, 10.0) in adjustments  # winner gets 10 XCoin
-    assert (200, 0.5, 0) in adjustments
+    assert (200, 0.5, 0) in adjustments   # loser (ETB payer) gets ETB cashback
 
 
 def test_payout_draw_etb():
@@ -756,8 +757,8 @@ def test_forfeit_pays_winner_and_cashback_to_loser():
     assert game["status"] == "forfeit"
     assert game["winner_user_id"] == 200
     assert game["loser_user_id"] == 100
-    # Winner (player_b, user 200) gets 9 ETB for random mode
-    assert (200, 9.0) in adjustments
+    # Winner (player_b, user 200) gets 8 ETB for random mode
+    assert (200, 8.0) in adjustments
     # Loser (player_a, user 100) gets cashback
     assert (100, 0.5) in adjustments
 

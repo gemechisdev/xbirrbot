@@ -9,6 +9,7 @@ from datetime import datetime, timezone
 from XbirrBot.logging import LOGGER
 from XbirrBot.utils.database import (
     add_user_transaction,
+    add_weekly_activity,
     adjust_user_balances,
     get_user_profile,
 )
@@ -31,12 +32,13 @@ except (ImportError, ModuleNotFoundError):
 
 XO_ENTRY_FEE = 5.0
 XO_XCOIN_ENTRY_FEE = 15.0  # 1 ETB = 3 XCoins → 5 ETB = 15 XCoins
-XO_WIN_PRIZE_RANDOM = 9.0
-XO_WIN_PRIZE_FRIEND = 8.0
+XO_WIN_PRIZE_RANDOM = 8.0
+XO_WIN_PRIZE_FRIEND = 9.0
 XO_WIN_PRIZE_XCOIN = 10.0
 XO_DRAW_PRIZE_ETB = 4.50
 XO_DRAW_PRIZE_XCOIN = 5.0
 XO_LOSS_CASHBACK = 0.50
+XO_LOSS_CASHBACK_XCOIN = 1.5  # 0.50 ETB × 3 XCoins/ETB
 XO_QUEUE_TIMEOUT = 300    # seconds; enforced by asyncio cleanup task
 XO_MOVE_TIMEOUT = 60      # seconds per turn; enforced by asyncio timeout task
 XO_INVITE_TIMEOUT = 1800  # 30 minutes; checked on accept
@@ -148,8 +150,8 @@ def _match_from_queue(state: dict) -> dict:
     game_id = "xo_" + secrets.token_hex(4)
     game = {
         "game_id": game_id,
-        "player_x": {"user_id": player_x["user_id"], "name": player_x["name"]},
-        "player_o": {"user_id": player_o["user_id"], "name": player_o["name"]},
+        "player_x": {"user_id": player_x["user_id"], "name": player_x["name"], "use_xcoin": player_x.get("use_xcoin", False)},
+        "player_o": {"user_id": player_o["user_id"], "name": player_o["name"], "use_xcoin": player_o.get("use_xcoin", False)},
         "board": [None] * 9,
         "current_turn": "X",
         "status": "active",
@@ -255,8 +257,8 @@ async def accept_xo_invite(
         await adjust_balance_fn(friend_id, etb_delta=-XO_ENTRY_FEE)
         await add_transaction_fn(friend_id, "XO entry fee (invite)", XO_ENTRY_FEE, "ETB", "completed")
 
-    inviter = {"user_id": invite["inviter_id"], "name": invite["inviter_name"]}
-    friend = {"user_id": friend_id, "name": friend_name}
+    inviter = {"user_id": invite["inviter_id"], "name": invite["inviter_name"], "use_xcoin": invite.get("use_xcoin", False)}
+    friend = {"user_id": friend_id, "name": friend_name, "use_xcoin": use_xcoin}
     players = [inviter, friend]
     random.shuffle(players)
     player_x, player_o = players[0], players[1]
@@ -264,8 +266,8 @@ async def accept_xo_invite(
     game_id = "xo_" + secrets.token_hex(4)
     game = {
         "game_id": game_id,
-        "player_x": {"user_id": player_x["user_id"], "name": player_x["name"]},
-        "player_o": {"user_id": player_o["user_id"], "name": player_o["name"]},
+        "player_x": {"user_id": player_x["user_id"], "name": player_x["name"], "use_xcoin": player_x.get("use_xcoin", False)},
+        "player_o": {"user_id": player_o["user_id"], "name": player_o["name"], "use_xcoin": player_o.get("use_xcoin", False)},
         "board": [None] * 9,
         "current_turn": "X",
         "status": "active",
@@ -353,7 +355,7 @@ async def payout_xo_result(
     adjust_balance_fn=adjust_user_balances,
     add_transaction_fn=add_user_transaction,
     notify_user_fn=None,
-    payout_xcoin: bool = False,
+    add_leaderboard_fn=add_weekly_activity,
 ) -> dict:
     game = state.get("games", {}).get(game_id)
     if game is None:
@@ -364,53 +366,64 @@ async def payout_xo_result(
     if game["status"] == "won":
         winner_id = game["winner_user_id"]
         loser_id = game["loser_user_id"]
-        winner_name = (
-            game["player_x"]["name"]
-            if game["player_x"]["user_id"] == winner_id
-            else game["player_o"]["name"]
-        )
 
-        if mode == "random":
-            await adjust_balance_fn(winner_id, etb_delta=XO_WIN_PRIZE_RANDOM)
-            await add_transaction_fn(winner_id, "XO win prize", XO_WIN_PRIZE_RANDOM, "ETB", "completed")
-        elif payout_xcoin:
+        if game["player_x"]["user_id"] == winner_id:
+            winner_player = game["player_x"]
+            loser_player = game["player_o"]
+        else:
+            winner_player = game["player_o"]
+            loser_player = game["player_x"]
+
+        winner_name = winner_player["name"]
+        winner_used_xcoin = winner_player.get("use_xcoin", False)
+        loser_used_xcoin = loser_player.get("use_xcoin", False)
+
+        if winner_used_xcoin:
             await adjust_balance_fn(winner_id, xcoin_delta=XO_WIN_PRIZE_XCOIN)
             await add_transaction_fn(winner_id, "XO win prize", XO_WIN_PRIZE_XCOIN, "XCOIN", "completed")
+            prize_label = f"{XO_WIN_PRIZE_XCOIN:.0f} XCoin"
+            etb_won = 0.0
         else:
-            await adjust_balance_fn(winner_id, etb_delta=XO_WIN_PRIZE_FRIEND)
-            await add_transaction_fn(winner_id, "XO win prize", XO_WIN_PRIZE_FRIEND, "ETB", "completed")
+            prize_etb = XO_WIN_PRIZE_RANDOM if mode == "random" else XO_WIN_PRIZE_FRIEND
+            await adjust_balance_fn(winner_id, etb_delta=prize_etb)
+            await add_transaction_fn(winner_id, "XO win prize", prize_etb, "ETB", "completed")
+            prize_label = f"{prize_etb:.2f} ETB"
+            etb_won = prize_etb
 
-        await adjust_balance_fn(loser_id, etb_delta=XO_LOSS_CASHBACK)
-        await add_transaction_fn(loser_id, "XO loss cashback", XO_LOSS_CASHBACK, "ETB", "completed")
+        if loser_used_xcoin:
+            await adjust_balance_fn(loser_id, xcoin_delta=XO_LOSS_CASHBACK_XCOIN)
+            await add_transaction_fn(loser_id, "XO loss cashback", XO_LOSS_CASHBACK_XCOIN, "XCOIN", "completed")
+            cashback_label = f"{XO_LOSS_CASHBACK_XCOIN:.1f} XCoin"
+        else:
+            await adjust_balance_fn(loser_id, etb_delta=XO_LOSS_CASHBACK)
+            await add_transaction_fn(loser_id, "XO loss cashback", XO_LOSS_CASHBACK, "ETB", "completed")
+            cashback_label = f"{XO_LOSS_CASHBACK:.2f} ETB"
+
+        if add_leaderboard_fn:
+            await add_leaderboard_fn(winner_id, etb_won=etb_won, games_played=1)
+            await add_leaderboard_fn(loser_id, etb_won=0.0, games_played=1)
 
         if notify_user_fn:
-            prize_label = (
-                f"{XO_WIN_PRIZE_XCOIN:.0f} XCoin"
-                if (mode == "friend" and payout_xcoin)
-                else f"{XO_WIN_PRIZE_RANDOM if mode == 'random' else XO_WIN_PRIZE_FRIEND:.2f} ETB"
-            )
             await notify_user_fn(winner_id, f"🏆 You won! Prize: {prize_label}")
             await notify_user_fn(
                 loser_id,
-                f"😔 {winner_name} won. You get {XO_LOSS_CASHBACK:.2f} ETB cashback.",
+                f"😔 {winner_name} won. You get {cashback_label} cashback.",
             )
 
     elif game["status"] == "draw":
-        players = [game["player_x"], game["player_o"]]
-        for player in players:
+        for player in (game["player_x"], game["player_o"]):
             pid = player["user_id"]
-            if payout_xcoin:
+            if player.get("use_xcoin", False):
                 await adjust_balance_fn(pid, xcoin_delta=XO_DRAW_PRIZE_XCOIN)
                 await add_transaction_fn(pid, "XO draw prize", XO_DRAW_PRIZE_XCOIN, "XCOIN", "completed")
+                prize_label = f"{XO_DRAW_PRIZE_XCOIN:.0f} XCoin"
             else:
                 await adjust_balance_fn(pid, etb_delta=XO_DRAW_PRIZE_ETB)
                 await add_transaction_fn(pid, "XO draw prize", XO_DRAW_PRIZE_ETB, "ETB", "completed")
+                prize_label = f"{XO_DRAW_PRIZE_ETB:.2f} ETB"
+            if add_leaderboard_fn:
+                await add_leaderboard_fn(pid, etb_won=0.0, games_played=1)
             if notify_user_fn:
-                prize_label = (
-                    f"{XO_DRAW_PRIZE_XCOIN:.0f} XCoin"
-                    if payout_xcoin
-                    else f"{XO_DRAW_PRIZE_ETB:.2f} ETB"
-                )
                 await notify_user_fn(pid, f"🤝 It's a draw! You get {prize_label}.")
 
     return {"status": "paid", "outcome": game["status"]}
@@ -423,6 +436,7 @@ async def forfeit_xo_game(
     adjust_balance_fn=adjust_user_balances,
     add_transaction_fn=add_user_transaction,
     notify_user_fn=None,
+    add_leaderboard_fn=add_weekly_activity,
 ) -> dict:
     game = state.get("games", {}).get(game_id)
     if game is None:
@@ -440,27 +454,45 @@ async def forfeit_xo_game(
     game["loser_user_id"] = loser["user_id"]
 
     mode = game["mode"]
-    if mode == "random":
-        prize = XO_WIN_PRIZE_RANDOM
-        currency = "ETB"
-        await adjust_balance_fn(winner["user_id"], etb_delta=prize)
+    winner_used_xcoin = winner.get("use_xcoin", False)
+    loser_used_xcoin = loser.get("use_xcoin", False)
+
+    if winner_used_xcoin:
+        prize = XO_WIN_PRIZE_XCOIN
+        currency = "XCOIN"
+        await adjust_balance_fn(winner["user_id"], xcoin_delta=prize)
+        prize_label = f"{prize:.0f} XCoin"
+        etb_won = 0.0
     else:
-        prize = XO_WIN_PRIZE_FRIEND
+        prize = XO_WIN_PRIZE_RANDOM if mode == "random" else XO_WIN_PRIZE_FRIEND
         currency = "ETB"
         await adjust_balance_fn(winner["user_id"], etb_delta=prize)
+        prize_label = f"{prize:.2f} ETB"
+        etb_won = prize
 
     await add_transaction_fn(winner["user_id"], "XO win prize (forfeit)", prize, currency, "completed")
-    await adjust_balance_fn(loser["user_id"], etb_delta=XO_LOSS_CASHBACK)
-    await add_transaction_fn(loser["user_id"], "XO loss cashback (forfeit)", XO_LOSS_CASHBACK, "ETB", "completed")
+
+    if loser_used_xcoin:
+        await adjust_balance_fn(loser["user_id"], xcoin_delta=XO_LOSS_CASHBACK_XCOIN)
+        await add_transaction_fn(loser["user_id"], "XO loss cashback (forfeit)", XO_LOSS_CASHBACK_XCOIN, "XCOIN", "completed")
+        cashback_label = f"{XO_LOSS_CASHBACK_XCOIN:.1f} XCoin"
+    else:
+        await adjust_balance_fn(loser["user_id"], etb_delta=XO_LOSS_CASHBACK)
+        await add_transaction_fn(loser["user_id"], "XO loss cashback (forfeit)", XO_LOSS_CASHBACK, "ETB", "completed")
+        cashback_label = f"{XO_LOSS_CASHBACK:.2f} ETB"
+
+    if add_leaderboard_fn:
+        await add_leaderboard_fn(winner["user_id"], etb_won=etb_won, games_played=1)
+        await add_leaderboard_fn(loser["user_id"], etb_won=0.0, games_played=1)
 
     if notify_user_fn:
         await notify_user_fn(
             winner["user_id"],
-            f"🏆 Your opponent timed out. You win {prize:.2f} {currency}!",
+            f"🏆 Your opponent timed out. You win {prize_label}!",
         )
         await notify_user_fn(
             loser["user_id"],
-            f"⏰ You ran out of time. {XO_LOSS_CASHBACK:.2f} ETB cashback added.",
+            f"⏰ You ran out of time. {cashback_label} cashback added.",
         )
 
     return {"status": "paid", "outcome": "forfeit"}
@@ -477,12 +509,14 @@ if app is not None:
         await callback_query.answer()
         await callback_query.edit_message_text(
             "❌⭕ <b>XO (Tic-Tac-Toe)</b>\n\n"
-            f"Entry fee: {XO_ENTRY_FEE:.0f} ETB\n\n"
-            f"🎲 <b>Random match</b> — win <b>{XO_WIN_PRIZE_RANDOM:.0f} ETB</b>\n"
-            f"👥 <b>Friend match</b> — win <b>{XO_WIN_PRIZE_FRIEND:.0f} ETB</b> or "
-            f"<b>{XO_WIN_PRIZE_XCOIN:.0f} XCoin</b>\n"
-            f"🤝 Draw — <b>{XO_DRAW_PRIZE_ETB:.2f} ETB</b> each\n"
-            f"😔 Loss — <b>{XO_LOSS_CASHBACK:.2f} ETB</b> cashback",
+            f"Entry fee: {XO_ENTRY_FEE:.0f} ETB or {XO_XCOIN_ENTRY_FEE:.0f} 🪙\n\n"
+            f"🎲 <b>Random match</b> — win <b>{XO_WIN_PRIZE_RANDOM:.0f} ETB</b> "
+            f"or <b>{XO_WIN_PRIZE_XCOIN:.0f} XCoin 🪙</b>\n"
+            f"👥 <b>Friend invite</b> — win <b>{XO_WIN_PRIZE_FRIEND:.0f} ETB</b> "
+            f"or <b>{XO_WIN_PRIZE_XCOIN:.0f} XCoin 🪙</b>\n"
+            f"🤝 Draw — <b>{XO_DRAW_PRIZE_ETB:.2f} ETB</b> or <b>{XO_DRAW_PRIZE_XCOIN:.0f} 🪙</b> each\n"
+            f"😔 Loss — <b>{XO_LOSS_CASHBACK:.2f} ETB</b> or <b>{XO_LOSS_CASHBACK_XCOIN:.1f} 🪙</b> cashback\n\n"
+            "<i>💡 Payout currency matches your entry fee currency.</i>",
             reply_markup=InlineKeyboardMarkup(
                 [
                     [InlineKeyboardButton("🎲 Random match", callback_data="xo_random")],
@@ -805,3 +839,28 @@ if app is not None:
             game["messages"][inviter_id] = sent_inviter.id
         except Exception as exc:
             LOGGER(__name__).warning("Could not notify inviter %s: %s", inviter_id, exc)
+
+    @app.on_message(filters.command(["xo", "tictactoe"]) & filters.private)
+    async def xo_command(client, message):
+        """Handle /xo and /tictactoe commands — show the XO game menu."""
+        await message.reply_text(
+            "❌⭕ <b>XO (Tic-Tac-Toe)</b>\n\n"
+            f"Entry fee: {XO_ENTRY_FEE:.0f} ETB or {XO_XCOIN_ENTRY_FEE:.0f} 🪙\n\n"
+            f"🎲 <b>Random match</b> — win <b>{XO_WIN_PRIZE_RANDOM:.0f} ETB</b> "
+            f"or <b>{XO_WIN_PRIZE_XCOIN:.0f} XCoin 🪙</b>\n"
+            f"👥 <b>Friend invite</b> — win <b>{XO_WIN_PRIZE_FRIEND:.0f} ETB</b> "
+            f"or <b>{XO_WIN_PRIZE_XCOIN:.0f} XCoin 🪙</b>\n"
+            f"🤝 Draw — <b>{XO_DRAW_PRIZE_ETB:.2f} ETB</b> or <b>{XO_DRAW_PRIZE_XCOIN:.0f} 🪙</b> each\n"
+            f"😔 Loss — <b>{XO_LOSS_CASHBACK:.2f} ETB</b> or <b>{XO_LOSS_CASHBACK_XCOIN:.1f} 🪙</b> cashback\n\n"
+            "<i>💡 Payout currency matches your entry fee currency.</i>",
+            reply_markup=InlineKeyboardMarkup(
+                [
+                    [InlineKeyboardButton("🎲 Random match", callback_data="xo_random")],
+                    [InlineKeyboardButton("👥 Invite a friend", callback_data="xo_invite")],
+                    [
+                        InlineKeyboardButton("🔙 Games", callback_data="games_main"),
+                        InlineKeyboardButton("🏠 Main menu", callback_data="start_back"),
+                    ],
+                ]
+            ),
+        )
