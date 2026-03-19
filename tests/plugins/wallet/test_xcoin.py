@@ -15,6 +15,8 @@ XCOIN_PATH = (
 
 
 def _load_xcoin_module():
+    import logging as _stdlib_logging
+
     async def _noop(*args, **kwargs):
         return {}
 
@@ -23,6 +25,10 @@ def _load_xcoin_module():
     fake_db.adjust_user_balances = _noop
     fake_db.get_user_profile = _noop
     sys.modules["XbirrBot.utils.database"] = fake_db
+
+    fake_xbirrbot_logging = ModuleType("XbirrBot.logging")
+    fake_xbirrbot_logging.LOGGER = lambda name: _stdlib_logging.getLogger(name)
+    sys.modules["XbirrBot.logging"] = fake_xbirrbot_logging
 
     spec = spec_from_file_location("xcoin_module_for_tests", XCOIN_PATH)
     module = module_from_spec(spec)

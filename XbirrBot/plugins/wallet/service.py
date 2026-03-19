@@ -21,6 +21,28 @@ async def process_deposit(
     is_txid_used_fn=is_txid_used,
     mark_txid_used_fn=mark_txid_used,
 ) -> dict:
+    """Verify a user-submitted TxID and credit ETB to their balance on success.
+
+    The TxID is validated via ``verify_fn`` (mocked in tests).  If verification
+    succeeds and the TxID has not been used before, the user's ETB balance is
+    incremented and the transaction is recorded.
+
+    Args:
+        user_id: Telegram user ID of the depositing user.
+        method: Payment method identifier (``"telebirr"`` or ``"cbe"``).
+        txid: Transaction ID string provided by the user; must be ≤ 64 chars
+            and match the format accepted by the verifier.
+        verify_fn: Callable used to verify the transaction; defaults to the
+            production verifier.
+        adjust_balance_fn: DB helper to increment ETB balance.
+        add_transaction_fn: DB helper to record the transaction.
+        is_txid_used_fn: DB helper to check for duplicate TxIDs.
+        mark_txid_used_fn: DB helper to mark a TxID as consumed.
+
+    Returns:
+        A dict with ``status`` (``"success"`` or ``"failed"``) and, on
+        success, ``amount``, ``method``, ``txid``, and ``new_balance``.
+    """
     if len(txid) > 64:
         return {
             "status": "failed",
@@ -72,6 +94,27 @@ async def request_withdrawal(
     add_withdraw_request_fn=add_withdraw_request,
     add_transaction_fn=add_user_transaction,
 ) -> dict:
+    """Deduct ETB and queue a manual-review withdrawal request.
+
+    The ETB amount is deducted immediately and a withdrawal record is created
+    with ``pending_manual_review`` status.  A sudo user must later call
+    ``manual_verify_withdrawal`` to approve or reject the request.
+
+    Args:
+        user_id: Telegram user ID of the withdrawing user.
+        amount: Amount of ETB to withdraw; must be ≥ 10 and ≤ current balance.
+        method: Payout method identifier (``"telebirr"`` or ``"cbe"``); the
+            linked account number is looked up from the user's profile.
+        get_profile_fn: DB helper to load the user profile.
+        adjust_balance_fn: DB helper to decrement ETB balance.
+        add_withdraw_request_fn: DB helper to create the withdrawal record.
+        add_transaction_fn: DB helper to record the transaction.
+
+    Returns:
+        A dict with ``status`` (``"success"`` or ``"failed"``) and, on
+        success, ``reference``, ``amount``, ``method``, ``account``, and
+        ``remaining_balance``.
+    """
     profile = await get_profile_fn(user_id)
     linked_account = (profile.get(method) or "").strip()
     balance = float(profile.get("etb_balance", 0))

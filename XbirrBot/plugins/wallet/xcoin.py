@@ -1,14 +1,11 @@
 from __future__ import annotations
 
-import logging
-
+from XbirrBot.logging import LOGGER
 from XbirrBot.utils.database import (
     add_user_transaction,
     adjust_user_balances,
     get_user_profile,
 )
-
-_log = logging.getLogger(__name__)
 
 try:
     from pyrogram import filters
@@ -16,10 +13,11 @@ try:
 
     from XbirrBot import app
     from XbirrBot.plugins.wallet.state import WALLET_FLOW_STATE
+    from XbirrBot.utils.decorators.language import language, languageCB
 except (ImportError, ModuleNotFoundError):
     app = None
     WALLET_FLOW_STATE = None
-    _log.warning("Pyrogram not available; XCoin handlers are not registered.")
+    LOGGER(__name__).warning("Pyrogram not available; XCoin handlers are not registered.")
 
 # ---------------------------------------------------------------------------
 # Exchange configuration
@@ -124,30 +122,26 @@ async def convert_etb_to_xcoin(
 # ---------------------------------------------------------------------------
 
 
-def _exchange_direction_keyboard() -> "InlineKeyboardMarkup":
+def _exchange_direction_keyboard(_: dict) -> "InlineKeyboardMarkup":
     return InlineKeyboardMarkup(
         [
             [
-                InlineKeyboardButton("🪙 XCoin → ETB", callback_data="exchange_xcoin_to_etb"),
-                InlineKeyboardButton("💵 ETB → XCoin", callback_data="exchange_etb_to_xcoin"),
+                InlineKeyboardButton(_["wallet_btn_xcoin_to_etb"], callback_data="exchange_xcoin_to_etb"),
+                InlineKeyboardButton(_["wallet_btn_etb_to_xcoin"], callback_data="exchange_etb_to_xcoin"),
             ],
-            [InlineKeyboardButton("🔙 Wallet", callback_data="wallet_main")],
+            [InlineKeyboardButton(_["wallet_btn_main"], callback_data="wallet_main")],
         ]
     )
 
 
-def _exchange_cancel_keyboard() -> "InlineKeyboardMarkup":
+def _exchange_cancel_keyboard(_: dict) -> "InlineKeyboardMarkup":
     return InlineKeyboardMarkup(
-        [[InlineKeyboardButton("🔙 Back", callback_data="exchange_main")]]
+        [[InlineKeyboardButton(_["wallet_btn_back"], callback_data="exchange_main")]]
     )
 
 
-def _exchange_main_text() -> str:
-    return (
-        "💱 <b>Exchange</b>\n\n"
-        f"Rate: {XCOIN_PER_ETB} XCoins = 1 ETB\n\n"
-        "Choose conversion direction:"
-    )
+def _exchange_main_text(_: dict) -> str:
+    return _["wallet_exchange_1"].format(XCOIN_PER_ETB)
 
 
 # ---------------------------------------------------------------------------
@@ -157,24 +151,27 @@ def _exchange_main_text() -> str:
 if app is not None:
 
     @app.on_message(filters.command(["convert", "exchange"]) & filters.private)
-    async def exchange_command(client, message: Message):
+    @language
+    async def exchange_command(client, message: Message, _):
         WALLET_FLOW_STATE.pop(message.from_user.id, None)
         await message.reply_text(
-            _exchange_main_text(),
-            reply_markup=_exchange_direction_keyboard(),
+            _exchange_main_text(_),
+            reply_markup=_exchange_direction_keyboard(_),
         )
 
     @app.on_callback_query(filters.regex("^exchange_main$"))
-    async def exchange_main_callback(client, callback_query: CallbackQuery):
+    @languageCB
+    async def exchange_main_callback(client, callback_query: CallbackQuery, _):
         await callback_query.answer()
         WALLET_FLOW_STATE.pop(callback_query.from_user.id, None)
         await callback_query.edit_message_text(
-            _exchange_main_text(),
-            reply_markup=_exchange_direction_keyboard(),
+            _exchange_main_text(_),
+            reply_markup=_exchange_direction_keyboard(_),
         )
 
     @app.on_callback_query(filters.regex("^exchange_xcoin_to_etb$"))
-    async def exchange_xcoin_to_etb_callback(client, callback_query: CallbackQuery):
+    @languageCB
+    async def exchange_xcoin_to_etb_callback(client, callback_query: CallbackQuery, _):
         await callback_query.answer()
         profile = await get_user_profile(callback_query.from_user.id)
         xcoin_balance = float(profile.get("xcoin_balance", 0))
@@ -183,16 +180,13 @@ if app is not None:
             "direction": "xcoin_to_etb",
         }
         await callback_query.edit_message_text(
-            "🪙 <b>XCoin → ETB</b>\n\n"
-            f"Rate: {XCOIN_PER_ETB} XCoins = 1 ETB\n"
-            f"Minimum: more than {XCOIN_MIN_CONVERT} XCoins\n\n"
-            f"Your XCoin balance: <b>{xcoin_balance:.0f} 🪙</b>\n\n"
-            "Enter the amount of XCoins to convert:",
-            reply_markup=_exchange_cancel_keyboard(),
+            _["wallet_exchange_2"].format(XCOIN_PER_ETB, XCOIN_MIN_CONVERT, f"{xcoin_balance:.0f}"),
+            reply_markup=_exchange_cancel_keyboard(_),
         )
 
     @app.on_callback_query(filters.regex("^exchange_etb_to_xcoin$"))
-    async def exchange_etb_to_xcoin_callback(client, callback_query: CallbackQuery):
+    @languageCB
+    async def exchange_etb_to_xcoin_callback(client, callback_query: CallbackQuery, _):
         await callback_query.answer()
         profile = await get_user_profile(callback_query.from_user.id)
         etb_balance = float(profile.get("etb_balance", 0))
@@ -201,16 +195,13 @@ if app is not None:
             "direction": "etb_to_xcoin",
         }
         await callback_query.edit_message_text(
-            "💵 <b>ETB → XCoin</b>\n\n"
-            f"Rate: 1 ETB = {XCOIN_PER_ETB} XCoins\n"
-            f"Minimum: more than {ETB_MIN_CONVERT} ETB\n\n"
-            f"Your ETB balance: <b>{etb_balance:.2f} ETB</b>\n\n"
-            "Enter the amount of ETB to convert:",
-            reply_markup=_exchange_cancel_keyboard(),
+            _["wallet_exchange_3"].format(XCOIN_PER_ETB, ETB_MIN_CONVERT, f"{etb_balance:.2f}"),
+            reply_markup=_exchange_cancel_keyboard(_),
         )
 
     @app.on_message(filters.private & filters.text, group=5)
-    async def exchange_amount_input(client, message: Message):
+    @language
+    async def exchange_amount_input(client, message: Message, _):
         state = WALLET_FLOW_STATE.get(message.from_user.id)
         if not state or state.get("flow") != "exchange_amount":
             return
@@ -223,10 +214,8 @@ if app is not None:
             amount = float(message.text.strip().replace(",", "."))
         except ValueError:
             return await message.reply_text(
-                "⚠️ Please enter a valid number.",
-                reply_markup=InlineKeyboardMarkup(
-                    [[InlineKeyboardButton("🔙 Back", callback_data="exchange_main")]]
-                ),
+                _["wallet_exchange_4"],
+                reply_markup=_exchange_cancel_keyboard(_),
             )
 
         direction = state.get("direction")
@@ -235,19 +224,18 @@ if app is not None:
             if result["status"] == "failed":
                 return await message.reply_text(
                     f"❌ {result['reason']}",
-                    reply_markup=InlineKeyboardMarkup(
-                        [[InlineKeyboardButton("🔙 Back", callback_data="exchange_main")]]
-                    ),
+                    reply_markup=_exchange_cancel_keyboard(_),
                 )
             WALLET_FLOW_STATE.pop(message.from_user.id, None)
             await message.reply_text(
-                "✅ <b>Conversion successful!</b>\n\n"
-                f"Spent: {result['xcoin_spent']:.0f} XCoins 🪙\n"
-                f"Received: {result['etb_received']:.2f} ETB\n\n"
-                f"New XCoin balance: {result['new_xcoin_balance']:.0f} 🪙\n"
-                f"New ETB balance: {result['new_etb_balance']:.2f} ETB",
+                _["wallet_exchange_5"].format(
+                    f"{result['xcoin_spent']:.0f}",
+                    f"{result['etb_received']:.2f}",
+                    f"{result['new_xcoin_balance']:.0f}",
+                    f"{result['new_etb_balance']:.2f}",
+                ),
                 reply_markup=InlineKeyboardMarkup(
-                    [[InlineKeyboardButton("🔙 Wallet", callback_data="wallet_main")]]
+                    [[InlineKeyboardButton(_["wallet_btn_main"], callback_data="wallet_main")]]
                 ),
             )
         else:
@@ -255,18 +243,17 @@ if app is not None:
             if result["status"] == "failed":
                 return await message.reply_text(
                     f"❌ {result['reason']}",
-                    reply_markup=InlineKeyboardMarkup(
-                        [[InlineKeyboardButton("🔙 Back", callback_data="exchange_main")]]
-                    ),
+                    reply_markup=_exchange_cancel_keyboard(_),
                 )
             WALLET_FLOW_STATE.pop(message.from_user.id, None)
             await message.reply_text(
-                "✅ <b>Conversion successful!</b>\n\n"
-                f"Spent: {result['etb_spent']:.2f} ETB\n"
-                f"Received: {result['xcoin_received']:.0f} XCoins 🪙\n\n"
-                f"New ETB balance: {result['new_etb_balance']:.2f} ETB\n"
-                f"New XCoin balance: {result['new_xcoin_balance']:.0f} 🪙",
+                _["wallet_exchange_6"].format(
+                    f"{result['etb_spent']:.2f}",
+                    f"{result['xcoin_received']:.0f}",
+                    f"{result['new_etb_balance']:.2f}",
+                    f"{result['new_xcoin_balance']:.0f}",
+                ),
                 reply_markup=InlineKeyboardMarkup(
-                    [[InlineKeyboardButton("🔙 Wallet", callback_data="wallet_main")]]
+                    [[InlineKeyboardButton(_["wallet_btn_main"], callback_data="wallet_main")]]
                 ),
             )
