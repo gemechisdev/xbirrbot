@@ -30,8 +30,10 @@ async def process_deposit(
     Args:
         user_id: Telegram user ID of the depositing user.
         method: Payment method identifier (``"telebirr"`` or ``"cbe"``).
-        txid: Transaction ID string provided by the user; must be ≤ 64 chars
-            and match the format accepted by the verifier.
+        txid: Transaction ID string provided by the user; must be ≤ 64 chars.
+            In simulation mode the verifier accepts any string of ≥ 6 chars
+            that does not contain the substring ``"FAIL"``.  Production
+            integrations may impose additional format requirements.
         verify_fn: Callable used to verify the transaction; defaults to the
             production verifier.
         adjust_balance_fn: DB helper to increment ETB balance.

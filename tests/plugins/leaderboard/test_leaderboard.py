@@ -56,7 +56,7 @@ def _load_leaderboard_module():
     sys.modules.setdefault("config", ModuleType("config"))
 
     fake_xbirrbot_logging = ModuleType("XbirrBot.logging")
-    fake_xbirrbot_logging.LOGGER = lambda name: _stdlib_logging.getLogger(name)
+    fake_xbirrbot_logging.LOGGER = _stdlib_logging.getLogger
     sys.modules["XbirrBot.logging"] = fake_xbirrbot_logging
 
     spec = spec_from_file_location("leaderboard_test_module", LEADERBOARD_PATH)
