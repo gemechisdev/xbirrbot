@@ -196,3 +196,71 @@ def test_process_deposit_marks_txid_used_on_success():
     )
 
     assert marked == ["CBE20ABC"]
+
+
+def test_process_deposit_rejects_txid_over_64_chars():
+    """TxIDs longer than 64 characters must be rejected before verification."""
+    service = _load_service_module()
+
+    verify_calls = []
+
+    def verify_ok(txid):
+        verify_calls.append(txid)
+        return {"status": "success", "amount": 10}
+
+    async def not_used(txid):
+        return False
+
+    long_txid = "T" * 65
+
+    result = asyncio.run(
+        service.process_deposit(
+            user_id=505,
+            method="telebirr",
+            txid=long_txid,
+            verify_fn=verify_ok,
+            is_txid_used_fn=not_used,
+        )
+    )
+
+    assert result["status"] == "failed"
+    assert "64" in result["reason"]
+    # Verifier must NOT have been called
+    assert verify_calls == []
+
+
+def test_process_deposit_accepts_txid_exactly_64_chars():
+    """A TxID of exactly 64 characters must pass the length check."""
+    service = _load_service_module()
+
+    def verify_ok(txid):
+        return {"status": "success", "amount": 10}
+
+    async def adjust(user_id, etb_delta=0, xcoin_delta=0):
+        return {"etb_balance": etb_delta}
+
+    async def add_tx(*args, **kwargs):
+        pass
+
+    async def not_used(txid):
+        return False
+
+    async def mark_used(txid, user_id):
+        pass
+
+    txid_64 = "A" * 64
+
+    result = asyncio.run(
+        service.process_deposit(
+            user_id=506,
+            method="cbe",
+            txid=txid_64,
+            verify_fn=verify_ok,
+            adjust_balance_fn=adjust,
+            add_transaction_fn=add_tx,
+            is_txid_used_fn=not_used,
+            mark_txid_used_fn=mark_used,
+        )
+    )
+
+    assert result["status"] == "success"

@@ -60,9 +60,18 @@ async def wallet_deposit_input(client, message: Message):
         WALLET_FLOW_STATE.pop(message.from_user.id, None)
         return
 
+    txid = message.text.strip()
+    if len(txid) > 64:
+        return await message.reply_text(
+            "❌ TxID is too long. Please enter a TxID with at most 64 characters.",
+            reply_markup=InlineKeyboardMarkup(
+                [[InlineKeyboardButton("❌ Cancel", callback_data="wallet_main")]]
+            ),
+        )
+
     method = state.get("method", "telebirr")
     try:
-        result = await process_deposit(message.from_user.id, method, message.text.strip())
+        result = await process_deposit(message.from_user.id, method, txid)
     except Exception as exc:
         _log.exception("Deposit processing error for user %s: %s", message.from_user.id, exc)
         WALLET_FLOW_STATE.pop(message.from_user.id, None)

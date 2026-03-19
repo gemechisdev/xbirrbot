@@ -33,3 +33,23 @@ def test_verify_transaction_logs_attempt(caplog):
     caplog.set_level(logging.INFO)
     verify_transaction("CBE999ABC")
     assert any("Wallet verifier attempt" in rec.message for rec in caplog.records)
+
+
+def test_verify_transaction_accepts_arbitrary_txid_in_simulation():
+    """Simulation mode: any TxID >= 6 chars without FAIL should succeed."""
+    result = verify_transaction("MYRANDOMPAYREF001")
+    assert result["status"] == "success"
+    assert result["amount"] >= 5
+
+
+def test_verify_transaction_rejects_fail_marker():
+    """TxIDs containing 'FAIL' are still rejected."""
+    result = verify_transaction("TX100FAIL")
+    assert result["status"] == "failed"
+
+
+def test_verify_transaction_defaults_amount_to_100_when_no_digits():
+    """When no digits are present the default amount of 100 is used."""
+    result = verify_transaction("RANDOMTXID")
+    assert result["status"] == "success"
+    assert result["amount"] == 100

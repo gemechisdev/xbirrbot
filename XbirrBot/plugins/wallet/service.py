@@ -21,6 +21,12 @@ async def process_deposit(
     is_txid_used_fn=is_txid_used,
     mark_txid_used_fn=mark_txid_used,
 ) -> dict:
+    if len(txid) > 64:
+        return {
+            "status": "failed",
+            "reason": "TxID must be 64 characters or fewer.",
+        }
+
     if await is_txid_used_fn(txid):
         return {
             "status": "failed",

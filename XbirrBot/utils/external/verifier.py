@@ -22,15 +22,9 @@ def verify_transaction(txid: str) -> Dict[str, object]:
         logger.warning("Wallet verifier failed: %s", result["reason"])
         return result
 
-    if not (
-        cleaned.startswith("TELE")
-        or cleaned.startswith("CBE")
-        or cleaned.startswith("TX")
-    ):
-        result = {"status": "failed", "reason": "Unsupported TxID format"}
-        logger.warning("Wallet verifier failed: %s", result["reason"])
-        return result
-
+    # Simulation mode: accept any TxID that is long enough and not explicitly
+    # marked as a failure.  In production this block would call a real payment
+    # gateway API instead.
     amount_match = _AMOUNT_PATTERN.search(cleaned)
     amount = int(amount_match.group(1)) if amount_match else 100
     amount = max(amount, 5)
