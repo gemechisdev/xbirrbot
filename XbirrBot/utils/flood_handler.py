@@ -1,12 +1,10 @@
 import asyncio
-import logging
 from typing import Any, Callable
 
 from pyrogram.errors import FloodWait
 
 import config
-
-logger = logging.getLogger(__name__)
+from XbirrBot.logging import LOGGER
 
 
 class FloodWaitHandler:
@@ -31,22 +29,22 @@ class FloodWaitHandler:
 
             except FloodWait as fw:
                 wait_time = int(fw.value)
-                logger.warning(
+                LOGGER(__name__).warning(
                     f"FloodWait detected: waiting {wait_time}s "
                     f"(attempt {attempt + 1}/{self.max_retries})"
                 )
 
                 if wait_time > 300:
-                    logger.error(f"FloodWait too long ({wait_time}s), skipping request")
+                    LOGGER(__name__).error(f"FloodWait too long ({wait_time}s), skipping request")
                     raise fw
 
                 await asyncio.sleep(wait_time)
 
             except Exception as e:
                 if attempt == self.max_retries - 1:
-                    logger.error(f"Function failed after {self.max_retries} attempts: {e}")
+                    LOGGER(__name__).error(f"Function failed after {self.max_retries} attempts: {e}")
                     raise e
-                logger.warning(f"Attempt {attempt + 1} failed: {e}, retrying...")
+                LOGGER(__name__).warning(f"Attempt {attempt + 1} failed: {e}, retrying...")
                 await asyncio.sleep(self.base_delay * (2 ** attempt))
 
         raise Exception(f"Function failed after {self.max_retries} attempts")

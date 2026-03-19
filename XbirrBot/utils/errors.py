@@ -3,6 +3,7 @@ import traceback
 from functools import wraps
 
 from pyrogram.errors.exceptions.forbidden_403 import ChatWriteForbidden
+from strings import get_string
 from XbirrBot import app
 from XbirrBot.logging import LOGGER
 
@@ -39,8 +40,14 @@ def capture_err(func):
             LOGGER(__name__).error(f"Connection error in {func.__name__}: {err}")
             # Try to send a user-friendly message
             try:
-                await message.reply_text("⚠️ Connection error occurred. Please try again in a moment.")
-            except:
+                _strings = get_string("en")
+                await message.reply_text(
+                    _strings.get(
+                        "connection_error",
+                        "⚠️ Connection error occurred. Please try again in a moment.",
+                    )
+                )
+            except Exception:
                 pass
             return
         except Exception as err:
@@ -61,7 +68,7 @@ def capture_err(func):
             for x in error_feedback:
                 try:
                     await app.send_message(LOGGER, x)
-                except:
+                except Exception:
                     # If we can't send error logs, just log it
                     LOGGER(__name__).error(f"Failed to send error log: {err}")
             raise err
