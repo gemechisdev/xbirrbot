@@ -11,7 +11,7 @@ from XbirrBot.logging import LOGGER
 
 def AdminRightsCheck(mystic):
     async def wrapper(client, message):
-        if await is_maintenance() is False:
+        if await is_maintenance():
             if message.from_user.id not in SUDOERS:
                 try:
                     lang = await get_lang(message.chat.id)
@@ -63,7 +63,7 @@ def AdminRightsCheck(mystic):
 
 def AdminActual(mystic):
     async def wrapper(client, message):
-        if await is_maintenance() is False:
+        if await is_maintenance():
             if message.from_user.id not in SUDOERS:
                 try:
                     lang = await get_lang(message.chat.id)
@@ -115,7 +115,7 @@ def AdminActual(mystic):
 
 def ActualAdminCB(mystic):
     async def wrapper(client, CallbackQuery):
-        if await is_maintenance() is False:
+        if await is_maintenance():
             if CallbackQuery.from_user.id not in SUDOERS:
                 return await CallbackQuery.answer(
                     f"{app.name} is under maintenance, try again after few moments.\nBot ID = {app.id}",

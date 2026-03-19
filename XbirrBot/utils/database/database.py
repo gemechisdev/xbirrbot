@@ -85,21 +85,22 @@ async def add_off(on_off: int):
 # ── Maintenance ───────────────────────────────────────────────────────
 
 async def is_maintenance():
+    """Return True when maintenance mode is ON (bot unavailable), False when OFF."""
     if not maintenance:
         get = await onoffdb.find_one({"on_off": 1})
         if not get:
             maintenance.clear()
             maintenance.append(2)
-            return True
+            return False
         else:
             maintenance.clear()
             maintenance.append(1)
-            return False
+            return True
     else:
         if 1 in maintenance:
-            return False
-        else:
             return True
+        else:
+            return False
 
 
 async def maintenance_off():

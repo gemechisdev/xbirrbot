@@ -10,7 +10,7 @@ from XbirrBot.logging import LOGGER
 def language(mystic):
     @wraps(mystic)
     async def wrapper(_, message, **kwargs):
-        if await is_maintenance() is False:
+        if await is_maintenance():
             from_user = message.from_user
             if from_user is None or from_user.id not in SUDOERS:
                 try:
@@ -39,7 +39,7 @@ def language(mystic):
 def languageCB(mystic):
     @wraps(mystic)
     async def wrapper(_, CallbackQuery, **kwargs):
-        if await is_maintenance() is False:
+        if await is_maintenance():
             if CallbackQuery.from_user.id not in SUDOERS:
                 return await CallbackQuery.answer(
                     f"{app.name} is under maintenance, try again after few moments.\nBot ID = {app.id}",
