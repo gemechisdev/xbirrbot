@@ -49,6 +49,13 @@ def git():
     ``gitpython`` to requirements.txt.  The updater will pull
     from UPSTREAM_REPO / UPSTREAM_BRANCH defined in config and
     re-install requirements automatically.
+
+    Environment requirements:
+        - The ``git`` binary must be present in ``PATH``.
+        - The working directory must be a valid git repository.
+        - Any local uncommitted changes should be stashed or committed
+          before calling this function; the pull will be performed with
+          ``--hard`` reset on conflict to avoid blocking startup.
     """
     # from git import Repo
     # from git.exc import GitCommandError, InvalidGitRepositoryError

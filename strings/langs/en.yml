@@ -268,3 +268,6 @@ referral_share_text: "🎲 Join xbirr — Ethiopia's gaming bot! Win real birr. 
 referral_bonus_notif: "🎉 Referral bonus unlocked!\n\nYour first deposit was confirmed.\nYou've been awarded <b>+{0} 🪙 XCoins</b> as a welcome bonus from your referrer!"
 referral_bonus_notif_referrer: "🎉 Your referral paid off!\n\n<b>{0}</b> made their first deposit.\nYou've earned <b>+{1} 🪙 XCoins</b> as a referral reward!"
 referral_error: "⚠️ Could not complete referral. Please contact support."
+
+# ─── System / Error messages ──────────────────────────────────
+connection_error: "⚠️ Connection error occurred. Please try again in a moment."
