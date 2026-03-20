@@ -32,7 +32,7 @@ def _inject_mock_modules():
     # XbirrBot and XbirrBot.logging
     fake_xbirrbot = ModuleType("XbirrBot")
     fake_xbirrbot.app = MagicMock()
-    sys.modules.setdefault("XbirrBot", fake_xbirrbot)
+    sys.modules["XbirrBot"] = fake_xbirrbot
     fake_xbirrbot_logging = ModuleType("XbirrBot.logging")
     fake_xbirrbot_logging.LOGGER = lambda name: _stdlib_logging.getLogger(name)
     sys.modules["XbirrBot.logging"] = fake_xbirrbot_logging
@@ -43,6 +43,11 @@ def _inject_mock_modules():
     fake_lang.languageCB = lambda f: f
     sys.modules["XbirrBot.utils.decorators"] = ModuleType("XbirrBot.utils.decorators")
     sys.modules["XbirrBot.utils.decorators.language"] = fake_lang
+
+    # XbirrBot.utils.decorators.leaderboard
+    fake_lb_dec = ModuleType("XbirrBot.utils.decorators.leaderboard")
+    fake_lb_dec.leaderboard = lambda f: f
+    sys.modules["XbirrBot.utils.decorators.leaderboard"] = fake_lb_dec
 
     # pyrogram
     fake_pyrogram = ModuleType("pyrogram")

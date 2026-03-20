@@ -24,8 +24,10 @@ try:
     )
 
     from XbirrBot import app
+    from XbirrBot.utils.decorators.leaderboard import leaderboard
 except (ImportError, ModuleNotFoundError):
     app = None
+    leaderboard = None
 
 # ---------------------------------------------------------------------------
 # Game configuration
@@ -635,6 +637,7 @@ if app is not None:
         )
 
     @app.on_callback_query(filters.regex("^ng_random:(etb|xcoin)$"))
+    @leaderboard
     async def ng_random_pay_callback(client, callback_query: CallbackQuery):
         use_xcoin = callback_query.data.endswith(":xcoin")
         user = callback_query.from_user
@@ -702,6 +705,7 @@ if app is not None:
         )
 
     @app.on_callback_query(filters.regex("^ng_invite:(etb|xcoin)$"))
+    @leaderboard
     async def ng_invite_pay_callback(client, callback_query: CallbackQuery):
         use_xcoin = callback_query.data.endswith(":xcoin")
         user = callback_query.from_user

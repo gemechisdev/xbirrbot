@@ -23,8 +23,10 @@ try:
     )
 
     from XbirrBot import app
+    from XbirrBot.utils.decorators.leaderboard import leaderboard
 except (ImportError, ModuleNotFoundError):
     app = None
+    leaderboard = None
 
 # ---------------------------------------------------------------------------
 # Game configuration
@@ -558,6 +560,7 @@ if app is not None:
         )
 
     @app.on_callback_query(filters.regex("^xo_random:(etb|xcoin)$"))
+    @leaderboard
     async def xo_random_pay_callback(client, callback_query: CallbackQuery):
         use_xcoin = callback_query.data.endswith(":xcoin")
         user = callback_query.from_user
@@ -611,6 +614,7 @@ if app is not None:
         )
 
     @app.on_callback_query(filters.regex("^xo_invite:(etb|xcoin)$"))
+    @leaderboard
     async def xo_invite_pay_callback(client, callback_query: CallbackQuery):
         use_xcoin = callback_query.data.endswith(":xcoin")
         user = callback_query.from_user

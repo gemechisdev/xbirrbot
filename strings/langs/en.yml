@@ -175,7 +175,7 @@ start_new: "🎉 <b>Welcome to xbirr!</b>\nወደ xbirr እንኳን ደህና �
 start_return: "👋 <b>Welcome back, {0}!</b>\n\n🎯 Ready for your next xbirr round?\nUse /help for commands and tips from {1}."
 
 # ─── Games lobby ────────────────────────────────────────────
-games_lobby: "🎲 <b>xbirr Games</b>\n\nChoose a game:\n\n🏆 <b>Prize breakdown (all games)</b>\n• Random match win: 9 ETB\n• Friend invite win: 8 ETB cash or 10 XCoins 🪙\n• Draw: 4.50 ETB each (or 5 🪙)\n• Loss cashback: +0.50 ETB auto"
+games_lobby: "🎲 <b>xbirr Games</b>\n\nChoose a game to view its prize details:"
 games_xo_btn: "🔴 XO (Tic-Tac-Toe)"
 games_rps_btn: "✂️ Rock-Paper-Scissors"
 games_ng_btn: "🔢 Number Guess (1–100)"
@@ -262,6 +262,47 @@ lb_btn_main_menu: "🔙 Main menu"
 lb_btn_leaderboard: "🔙 Leaderboard"
 lb_btn_back: "🔙 Back"
 lb_error: "⚠️ Could not process your request. Please try again later."
+
+# ─── Leaderboard - Hub display ────────────────────────────────
+lb_hub_title: "🏆 xbirr Champions"
+lb_hub_weekly_header: "Weekly Top 10 — ETB won + games played"
+lb_hub_separator: "━━━━━━━━━━━━━━━━━━━"
+lb_hub_entry: "{rank}. {name} – {etb} ETB │ {games} games"
+lb_hub_entry_leader: "{rank}. {name} – {etb} ETB │ {games} games 👑"
+lb_hub_your_rank: "Your rank: {rank} ({etb} ETB, {games} games)"
+lb_hub_streak: "🔥 Your streak: {days} days"
+lb_hub_next_milestone: "Next milestone: Day {day} → +{reward} 🪙 XCoins"
+
+# ─── Leaderboard - Weekly board ───────────────────────────────
+lb_weekly_title: "📅 Weekly Leaderboard"
+lb_weekly_subheader: "Top 10 by ETB won + games played:"
+lb_weekly_empty: "No activity this week yet."
+lb_weekly_entry: "{rank}. {name} – {etb} ETB │ {games} games"
+lb_weekly_entry_leader: "{rank}. {name} – {etb} ETB │ {games} games 👑"
+
+# ─── Leaderboard - Monthly board ──────────────────────────────
+lb_monthly_title: "🗓 Monthly Leaderboard — {month}"
+lb_monthly_subheader: "Top 10 by ETB volume:"
+lb_monthly_empty: "No activity this month yet."
+lb_monthly_entry: "{rank}. {name} – {volume} ETB volume"
+lb_monthly_entry_leader: "{rank}. {name} – {volume} ETB volume 👑"
+lb_monthly_prize_pool: "🏅 Prize pool: Top 3 earn XCoin bonuses at month end."
+lb_monthly_prizes: "🥇 1st: +50 🪙  🥈 2nd: +25 🪙  🥉 3rd: +10 🪙"
+
+# ─── Leaderboard - Streak display ─────────────────────────────
+lb_streak_title: "🔥 Your Daily Streak"
+lb_streak_current: "Current: {days} days  │  Best ever: {best} days"
+lb_streak_reward_tiers: "Reward tiers (in XCoins 🪙):\n• Days 1–3:   +1 🪙 per day\n• Days 4–6:   +3 🪙 per day\n• Day 7:      +5 🪙 + FREE 10 ETB lottery ticket 🎟\n• Day 7+:     +5 🪙/day, 7-day tickets stack weekly"
+lb_streak_warning: "⚠️ Miss one day = streak resets to 0.\nActive = opening the bot OR playing any game.\nMidnight EAT resets the day counter."
+lb_streak_last_active: "Last active: {date}"
+lb_streak_last_active_today: "Last active: {date} ✅"
+lb_streak_never_active: "Last active: Never"
+
+# ─── Leaderboard - Claim bonus ────────────────────────────────
+lb_claim_already: "✅ Already claimed today!\nCome back tomorrow for Day {day} bonus (+{reward} 🪙)."
+lb_claim_success: "🔥 Streak bonus claimed!\n\nDay {days} → +{xcoin} 🪙 XCoins added\nCome back tomorrow — Day {next_day} gives {next_reward} 🪙!"
+lb_claim_warrior_7day: "🎉 7-DAY WARRIOR! ፈቃቅ ሆንህ!\n\nDay {days} bonus:\n• +{xcoin} 🪙 XCoins\n• FREE 10 ETB Lottery ticket added! 🎟\n• Badge earned: 🔥 \"7-Day Warrior\"\n• Spin reward unlocked (coming soon) 🎰"
+lb_claim_error: "⚠️ {reason}"
 
 # ─── Referral ─────────────────────────────────────────────────
 referral_share_text: "🎲 Join xbirr — Ethiopia's gaming bot! Win real birr. Get +5 XCoins free when you play your first entry!"

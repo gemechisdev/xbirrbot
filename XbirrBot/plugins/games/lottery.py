@@ -21,6 +21,7 @@ from XbirrBot.utils.database import (
     get_user_profile,
 )
 from XbirrBot.utils.decorators.language import language, languageCB
+from XbirrBot.utils.decorators.leaderboard import leaderboard
 
 XCOIN_PER_ETB = 2
 MAX_TICKETS_PER_USER = 3
@@ -440,6 +441,7 @@ async def lottery_join_callback(client, callback_query: CallbackQuery, _):
 
 
 @app.on_callback_query(filters.regex("^lottery_pay:"))
+@leaderboard
 @languageCB
 async def lottery_pay_callback(client, callback_query: CallbackQuery, _):
     _callback_prefix, pool_id, pay_with = callback_query.data.split(":", 2)
