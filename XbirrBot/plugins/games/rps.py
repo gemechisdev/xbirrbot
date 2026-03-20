@@ -21,8 +21,10 @@ try:
     )
 
     from XbirrBot import app
+    from XbirrBot.utils.decorators.leaderboard import leaderboard
 except (ImportError, ModuleNotFoundError):
     app = None
+    leaderboard = None
 
 # ---------------------------------------------------------------------------
 # Game configuration
@@ -404,8 +406,10 @@ async def payout_rps_result(
             cashback_label = f"{RPS_LOSS_CASHBACK:.2f} ETB"
 
         if add_leaderboard_fn:
-            await add_leaderboard_fn(winner_id, etb_won=etb_won, games_played=1)
-            await add_leaderboard_fn(loser_id, etb_won=0.0, games_played=1)
+            winner_etb_spent = 0.0 if winner_used_xcoin else RPS_ENTRY_FEE
+            loser_etb_spent = 0.0 if loser_used_xcoin else RPS_ENTRY_FEE
+            await add_leaderboard_fn(winner_id, etb_won=etb_won, games_played=1, wins=1, etb_spent=winner_etb_spent)
+            await add_leaderboard_fn(loser_id, etb_won=0.0, games_played=1, losses=1, etb_spent=loser_etb_spent)
 
         if notify_user_fn:
             await notify_user_fn(winner_id, f"🏆 You won! Prize: {prize_label}")
@@ -426,7 +430,11 @@ async def payout_rps_result(
                 await add_transaction_fn(pid, "RPS draw prize", RPS_DRAW_PRIZE_ETB, "ETB", "completed")
                 prize_label = f"{RPS_DRAW_PRIZE_ETB:.2f} ETB"
             if add_leaderboard_fn:
-                await add_leaderboard_fn(pid, etb_won=0.0, games_played=1)
+                pid_used_xcoin = player.get("use_xcoin", False)
+                await add_leaderboard_fn(
+                    pid, etb_won=0.0, games_played=1, draws=1,
+                    etb_spent=0.0 if pid_used_xcoin else RPS_ENTRY_FEE,
+                )
             if notify_user_fn:
                 await notify_user_fn(pid, f"🤝 It's a draw! You get {prize_label}.")
 
@@ -486,8 +494,10 @@ async def forfeit_rps_game(
         cashback_label = f"{RPS_LOSS_CASHBACK:.2f} ETB"
 
     if add_leaderboard_fn:
-        await add_leaderboard_fn(winner["user_id"], etb_won=etb_won, games_played=1)
-        await add_leaderboard_fn(loser["user_id"], etb_won=0.0, games_played=1)
+        winner_etb_spent = 0.0 if winner_used_xcoin else RPS_ENTRY_FEE
+        loser_etb_spent = 0.0 if loser_used_xcoin else RPS_ENTRY_FEE
+        await add_leaderboard_fn(winner["user_id"], etb_won=etb_won, games_played=1, wins=1, etb_spent=winner_etb_spent)
+        await add_leaderboard_fn(loser["user_id"], etb_won=0.0, games_played=1, losses=1, etb_spent=loser_etb_spent)
 
     if notify_user_fn:
         await notify_user_fn(
@@ -598,6 +608,7 @@ if app is not None:
         )
 
     @app.on_callback_query(filters.regex("^rps_random:(etb|xcoin)$"))
+    @leaderboard
     async def rps_random_pay_callback(client, callback_query: CallbackQuery):
         use_xcoin = callback_query.data.endswith(":xcoin")
         user = callback_query.from_user
@@ -654,6 +665,7 @@ if app is not None:
         )
 
     @app.on_callback_query(filters.regex("^rps_invite:(etb|xcoin)$"))
+    @leaderboard
     async def rps_invite_pay_callback(client, callback_query: CallbackQuery):
         use_xcoin = callback_query.data.endswith(":xcoin")
         user = callback_query.from_user

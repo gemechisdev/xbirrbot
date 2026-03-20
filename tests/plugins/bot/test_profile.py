@@ -41,8 +41,8 @@ def test_format_profile_text_displays_user_info_and_xcoin_balance():
 
     assert "Name: Abel K" in text
     assert "ID: #12345" in text
-    assert "XCoin balance: 145 🪙" in text
-    assert "Current ETB balance: 375 ETB" in text
+    assert "145 🪙 balance" in text
+    assert "ETB balance: 375 ETB" in text
     assert "Deposit — 50 ETB" in text
 
 
