@@ -33,7 +33,7 @@ def format_profile_text(profile: dict) -> str:
     losses = profile.get("losses", 0)
     draws = profile.get("draws", 0)
     decisive = wins + losses
-    win_rate = f"{round(wins / decisive * 100)}%" if decisive > 0 else "—"
+    win_rate = f"{round(wins / decisive * 100, 1)}%" if decisive > 0 else "—"
     total_etb_won = profile.get("total_etb_won", 0)
     total_etb_spent = profile.get("total_etb_spent", 0)
     lottery_bought = profile.get("lottery_tickets_bought", 0)

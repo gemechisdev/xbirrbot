@@ -27,6 +27,8 @@ def _inject_mock_modules():
     fake_db.adjust_user_balances = _noop
     fake_db.get_served_users = _noop
     fake_db.get_user_profile = _noop
+    fake_db.record_lottery_ticket_purchase = _noop
+    fake_db.record_lottery_win = _noop
     sys.modules["XbirrBot.utils.database"] = fake_db
 
     # XbirrBot and XbirrBot.logging
