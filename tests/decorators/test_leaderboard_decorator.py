@@ -16,14 +16,19 @@ DECORATOR_PATH = (
 )
 
 
-def _load_leaderboard_decorator(streak_stub=None):
+def _load_leaderboard_decorator(streak_stub=None, game_played_stub=None):
     """Load the leaderboard decorator module with all heavy deps stubbed."""
     if streak_stub is None:
         async def streak_stub(user_id):
             return {"streak_days": 1}
 
+    if game_played_stub is None:
+        async def game_played_stub(user_id):
+            return None
+
     fake_db = ModuleType("XbirrBot.utils.database")
     fake_db.update_streak_activity = streak_stub
+    fake_db.record_game_played = game_played_stub
     sys.modules["XbirrBot.utils.database"] = fake_db
 
     fake_xbirrbot = ModuleType("XbirrBot")
@@ -65,6 +70,26 @@ def test_decorator_calls_update_streak_activity():
     result = asyncio.run(_handler(None, mock_cb))
     assert result == "ok"
     assert called_with == [42], f"Expected streak call with user_id=42, got {called_with}"
+
+
+def test_decorator_calls_record_game_played():
+    """@leaderboard calls record_game_played with the correct user_id."""
+    game_played_calls = []
+
+    async def fake_game_played(user_id):
+        game_played_calls.append(user_id)
+
+    mod = _load_leaderboard_decorator(game_played_stub=fake_game_played)
+
+    mock_cb = MagicMock()
+    mock_cb.from_user.id = 77
+
+    @mod.leaderboard
+    async def _handler(client, cb):
+        return "ok"
+
+    asyncio.run(_handler(None, mock_cb))
+    assert game_played_calls == [77]
 
 
 def test_decorator_passes_args_through():

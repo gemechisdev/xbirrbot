@@ -24,6 +24,9 @@ def _load_leaderboard_module():
     async def _weekly_stub():
         return []
 
+    async def _weekly_active_stub():
+        return []
+
     async def _monthly_stub():
         return []
 
@@ -45,6 +48,7 @@ def _load_leaderboard_module():
     fake_db.get_streak_info = _streak_info_stub
     fake_db.get_user_rank_weekly = _rank_stub
     fake_db.get_weekly_leaderboard = _weekly_stub
+    fake_db.get_weekly_leaderboard_by_activity = _weekly_active_stub
     fake_db.reset_monthly_stats = _noop
     fake_db.reset_weekly_stats = _noop
     fake_db.update_streak_activity = _update_streak_stub
@@ -100,6 +104,13 @@ def test_next_milestone():
     assert mod._next_milestone(14) == (21, 5)
 
 
+def test_wl_str():
+    mod = _load_leaderboard_module()
+    entry = {"weekly_wins": 5, "weekly_losses": 2, "weekly_draws": 1}
+    assert mod._wl_str(entry) == "5W / 2L / 1D"
+    assert mod._wl_str({}) == "0W / 0L / 0D"
+
+
 # ── Weekly leaderboard text ──────────────────────────────────────────
 
 
@@ -109,7 +120,7 @@ def test_get_weekly_board_text_empty():
     async def empty():
         return []
 
-    text = asyncio.run(mod.get_weekly_board_text(get_weekly_fn=empty))
+    text = asyncio.run(mod.get_weekly_board_text(get_weekly_fn=empty, get_weekly_active_fn=empty))
     assert "No activity this week yet" in text
     assert "Weekly Leaderboard" in text
 
@@ -119,16 +130,40 @@ def test_get_weekly_board_text_with_entries():
 
     async def board():
         return [
-            {"user_id": 1, "display_name": "Alice", "weekly_etb_won": 500, "weekly_games_played": 10},
-            {"user_id": 2, "display_name": "Bob", "weekly_etb_won": 300, "weekly_games_played": 7},
+            {"user_id": 1, "display_name": "Alice", "weekly_etb_won": 500, "weekly_games_played": 10,
+             "weekly_wins": 5, "weekly_losses": 1, "weekly_draws": 0},
+            {"user_id": 2, "display_name": "Bob", "weekly_etb_won": 300, "weekly_games_played": 7,
+             "weekly_wins": 3, "weekly_losses": 2, "weekly_draws": 0},
         ]
 
-    text = asyncio.run(mod.get_weekly_board_text(get_weekly_fn=board))
+    async def active():
+        return []
+
+    text = asyncio.run(mod.get_weekly_board_text(get_weekly_fn=board, get_weekly_active_fn=active))
     assert "Alice" in text
     assert "Bob" in text
     assert "👑" in text  # crown on rank 1
     assert "500 ETB" in text
     assert "300 ETB" in text
+    assert "5W / 1L / 0D" in text
+
+
+def test_get_weekly_board_text_active_section():
+    mod = _load_leaderboard_module()
+
+    async def empty():
+        return []
+
+    async def active():
+        return [
+            {"user_id": 1, "display_name": "Charlie", "weekly_games_played": 15,
+             "weekly_wins": 8, "weekly_losses": 5, "weekly_draws": 2},
+        ]
+
+    text = asyncio.run(mod.get_weekly_board_text(get_weekly_fn=empty, get_weekly_active_fn=active))
+    assert "Charlie" in text
+    assert "15 games" in text
+    assert "Most Active" in text
 
 
 # ── Monthly leaderboard text ─────────────────────────────────────────
@@ -150,12 +185,14 @@ def test_get_monthly_board_text_with_entries():
 
     async def board():
         return [
-            {"user_id": 1, "display_name": "Alice", "monthly_etb_volume": 10000},
+            {"user_id": 1, "display_name": "Alice", "monthly_etb_volume": 10000,
+             "monthly_wins": 12, "monthly_losses": 3},
         ]
 
     text = asyncio.run(mod.get_monthly_board_text(get_monthly_fn=board))
     assert "Alice" in text
-    assert "10000 ETB volume" in text
+    assert "10000 ETB" in text
+    assert "12W" in text
     assert "👑" in text
 
 
@@ -230,6 +267,22 @@ def test_process_claim_bonus_day7_warrior():
     assert "+5 🪙 XCoins" in text
 
 
+def test_process_claim_bonus_day7_no_play():
+    """Day-7 milestone but user didn't play a game — no free ticket, gives warning."""
+    mod = _load_leaderboard_module()
+
+    async def claim_fn(user_id):
+        return {"status": "claimed", "xcoin_reward": 5, "streak_days": 7, "free_ticket": False}
+
+    text = asyncio.run(mod.process_claim_bonus(1, claim_streak_fn=claim_fn))
+    # Should NOT show the full warrior message
+    assert "7-DAY WARRIOR" not in text
+    # Should give XCoin reward
+    assert "+5 🪙 XCoins" in text
+    # Should mention the no-play condition
+    assert "Play a game" in text
+
+
 # ── Hub text ─────────────────────────────────────────────────────────
 
 
@@ -238,8 +291,10 @@ def test_get_leaderboard_hub_text_structure():
 
     async def weekly_fn():
         return [
-            {"user_id": 1, "display_name": "Alice", "weekly_etb_won": 1000, "weekly_games_played": 20},
-            {"user_id": 99, "display_name": "Eve", "weekly_etb_won": 200, "weekly_games_played": 5},
+            {"user_id": 1, "display_name": "Alice", "weekly_etb_won": 1000, "weekly_games_played": 20,
+             "weekly_wins": 8, "weekly_losses": 3, "weekly_draws": 1},
+            {"user_id": 99, "display_name": "Eve", "weekly_etb_won": 200, "weekly_games_played": 5,
+             "weekly_wins": 2, "weekly_losses": 1, "weekly_draws": 0},
         ]
 
     async def rank_fn(user_id):

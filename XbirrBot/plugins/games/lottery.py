@@ -19,6 +19,8 @@ from XbirrBot.utils.database import (
     adjust_user_balances,
     get_served_users,
     get_user_profile,
+    record_lottery_ticket_purchase,
+    record_lottery_win,
 )
 from XbirrBot.utils.decorators.language import language, languageCB
 from XbirrBot.utils.decorators.leaderboard import leaderboard
@@ -136,6 +138,7 @@ async def enter_lottery(
     adjust_balance_fn=adjust_user_balances,
     add_transaction_fn=add_user_transaction,
     notify_user_fn=None,
+    record_ticket_fn=record_lottery_ticket_purchase,
 ) -> dict:
     pool = _pool(pool_id, state)
     tickets = pool["tickets"]
@@ -183,6 +186,11 @@ async def enter_lottery(
         )
         paid_amount = entry_fee_etb
         paid_currency = "ETB"
+
+    # Track lifetime stats
+    etb_spent_for_ticket = entry_fee_etb if payment_mode != "XCOIN" else 0.0
+    if record_ticket_fn:
+        await record_ticket_fn(user_id, etb_spent=etb_spent_for_ticket)
 
     ticket_number = len(tickets) + 1
     ticket = {
@@ -271,6 +279,7 @@ async def approve_draw_result(
     adjust_balance_fn=adjust_user_balances,
     add_transaction_fn=add_user_transaction,
     notify_user_fn=None,
+    record_win_fn=record_lottery_win,
 ) -> dict:
     pool = _pool(pool_id, state)
     pending = pool.get("pending_result")
@@ -312,6 +321,8 @@ async def approve_draw_result(
             "ETB",
             "completed",
         )
+        if record_win_fn:
+            await record_win_fn(winner_user_id)
         if notify_user_fn:
             for ticket in pool["tickets"]:
                 if ticket["user_id"] == winner_user_id:

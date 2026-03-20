@@ -23,7 +23,7 @@ from __future__ import annotations
 from functools import wraps
 
 from XbirrBot.logging import LOGGER
-from XbirrBot.utils.database import update_streak_activity
+from XbirrBot.utils.database import record_game_played, update_streak_activity
 
 
 def leaderboard(mystic):
@@ -31,14 +31,16 @@ def leaderboard(mystic):
 
     Extracts ``user_id`` from the second positional argument (``message`` or
     ``CallbackQuery``) via ``.from_user.id`` and calls
-    :func:`update_streak_activity` before delegating to the wrapped handler.
-    Failures are logged as warnings and never bubble up to the user.
+    :func:`update_streak_activity` and :func:`record_game_played` before
+    delegating to the wrapped handler.  Failures are logged as warnings and
+    never bubble up to the user.
     """
     @wraps(mystic)
     async def wrapper(client, msg_or_cb, *args, **kwargs):
         try:
             user_id = msg_or_cb.from_user.id
             await update_streak_activity(user_id)
+            await record_game_played(user_id)
         except Exception as exc:
             LOGGER(__name__).warning(
                 "leaderboard streak update failed for handler %s: %s",

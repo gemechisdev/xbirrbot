@@ -28,6 +28,20 @@ def format_profile_text(profile: dict) -> str:
     # Keep fallback to legacy "balance" key for older profile documents.
     etb_balance = profile.get("etb_balance", profile.get("balance", 0))
 
+    games = profile.get("games_played", 0)
+    wins = profile.get("wins", 0)
+    losses = profile.get("losses", 0)
+    draws = profile.get("draws", 0)
+    decisive = wins + losses
+    win_rate = f"{round(wins / decisive * 100)}%" if decisive > 0 else "—"
+    total_etb_won = profile.get("total_etb_won", 0)
+    total_etb_spent = profile.get("total_etb_spent", 0)
+    lottery_bought = profile.get("lottery_tickets_bought", 0)
+    lottery_wins = profile.get("lottery_wins", 0)
+    xcoin_balance = profile.get("xcoin_balance", 0)
+    xcoins_earned = profile.get("xcoins_earned", 0)
+    streak_days = profile.get("streak_days", 0)
+
     history = (
         "\n".join(
             [
@@ -51,15 +65,14 @@ def format_profile_text(profile: dict) -> str:
         f"CBE: {_payment_display(profile.get('cbe'))}\n\n"
         "━━━━━━━━━━━━━\n"
         "📊 <b>Stats</b>\n"
-        f"Games played: {profile.get('games_played', 0)}\n"
-        f"Wins / Losses / Draws: {profile.get('wins', 0)} / {profile.get('losses', 0)} / {profile.get('draws', 0)}\n"
-        f"Current ETB balance: {etb_balance} ETB\n"
-        f"Total ETB won: {profile.get('total_etb_won', 0)} ETB\n"
-        f"Total ETB spent: {profile.get('total_etb_spent', 0)} ETB\n"
-        f"Lottery tickets: {profile.get('lottery_tickets_bought', 0)} bought | {profile.get('lottery_wins', 0)} won\n"
-        f"XCoin balance: {profile.get('xcoin_balance', 0)} 🪙\n"
-        f"XCoins earned: {profile.get('xcoins_earned', 0)} 🪙\n\n"
-        f"🏅 Badges: {unlocked} | 🔒 {to_unlock} to unlock | 🔥 Streak: {profile.get('streak_days', 0)} days\n\n"
+        f"Games: {games} played · {wins}W / {losses}L / {draws}D · {win_rate} win rate\n"
+        f"ETB balance: {etb_balance} ETB\n"
+        f"ETB won: {total_etb_won} ETB total\n"
+        f"ETB spent: {total_etb_spent} ETB total\n"
+        f"Lottery: {lottery_bought} tickets · {lottery_wins} wins\n"
+        f"XCoin: {xcoin_balance} 🪙 balance · {xcoins_earned} 🪙 earned\n"
+        f"🔥 Streak: {streak_days} days\n\n"
+        f"🏅 Badges: {unlocked} unlocked · 🔒 {to_unlock} left\n\n"
         "🧾 <b>Recent activity</b>\n"
         f"{history}"
     )

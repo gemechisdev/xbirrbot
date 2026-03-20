@@ -310,11 +310,10 @@ async def adjust_user_balances(
         raise ValueError("Insufficient ETB balance")
     if new_xcoin_balance < 0:
         raise ValueError("Insufficient XCoin balance")
-    await usersdb.update_one(
-        {"user_id": user_id},
-        {"$set": {"etb_balance": new_etb_balance, "xcoin_balance": new_xcoin_balance}},
-        upsert=True,
-    )
+    update_ops: dict = {"$set": {"etb_balance": new_etb_balance, "xcoin_balance": new_xcoin_balance}}
+    if xcoin_delta > 0:
+        update_ops["$inc"] = {"xcoins_earned": float(xcoin_delta)}
+    await usersdb.update_one({"user_id": user_id}, update_ops, upsert=True)
     profile["etb_balance"] = new_etb_balance
     profile["xcoin_balance"] = new_xcoin_balance
     return profile
@@ -766,7 +765,12 @@ async def claim_streak_bonus(
         return {"status": "already_claimed"}
 
     xcoin_reward = _streak_xcoin_reward(streak_days)
-    free_ticket = streak_days >= 7 and streak_days % 7 == 0
+    # Free ticket only when user actually played a game today (not just opened the bot)
+    if streak_days >= 7 and streak_days % 7 == 0:
+        last_played_date = profile.get("last_played_date")
+        free_ticket = last_played_date == today
+    else:
+        free_ticket = False
 
     update_fields: dict = {"claimed_today_date": today}
     if free_ticket:
@@ -795,11 +799,12 @@ async def claim_streak_bonus(
 # ── Leaderboard ───────────────────────────────────────────────────────
 
 async def get_weekly_leaderboard(limit: int = 10) -> List[dict]:
-    """Return top users by weekly ETB won + games played."""
+    """Return top users by weekly ETB won + games played, including W/L/D."""
     results = []
     cursor = usersdb.find(
         {"user_id": {"$gt": 0}},
-        {"user_id": 1, "first_name": 1, "last_name": 1, "weekly_etb_won": 1, "weekly_games_played": 1},
+        {"user_id": 1, "first_name": 1, "last_name": 1, "weekly_etb_won": 1,
+         "weekly_games_played": 1, "weekly_wins": 1, "weekly_losses": 1, "weekly_draws": 1},
     ).sort([("weekly_etb_won", -1), ("weekly_games_played", -1)]).limit(limit)
     async for doc in cursor:
         first = doc.get("first_name") or ""
@@ -810,16 +815,43 @@ async def get_weekly_leaderboard(limit: int = 10) -> List[dict]:
             "display_name": display_name,
             "weekly_etb_won": float(doc.get("weekly_etb_won", 0)),
             "weekly_games_played": int(doc.get("weekly_games_played", 0)),
+            "weekly_wins": int(doc.get("weekly_wins", 0)),
+            "weekly_losses": int(doc.get("weekly_losses", 0)),
+            "weekly_draws": int(doc.get("weekly_draws", 0)),
+        })
+    return results
+
+
+async def get_weekly_leaderboard_by_activity(limit: int = 5) -> List[dict]:
+    """Return top users sorted by weekly games played (Most Active section)."""
+    results = []
+    cursor = usersdb.find(
+        {"user_id": {"$gt": 0}, "weekly_games_played": {"$gt": 0}},
+        {"user_id": 1, "first_name": 1, "last_name": 1, "weekly_games_played": 1,
+         "weekly_wins": 1, "weekly_losses": 1, "weekly_draws": 1},
+    ).sort("weekly_games_played", -1).limit(limit)
+    async for doc in cursor:
+        first = doc.get("first_name") or ""
+        last = doc.get("last_name") or ""
+        display_name = (first + " " + last).strip() or f"User {doc['user_id']}"
+        results.append({
+            "user_id": doc["user_id"],
+            "display_name": display_name,
+            "weekly_games_played": int(doc.get("weekly_games_played", 0)),
+            "weekly_wins": int(doc.get("weekly_wins", 0)),
+            "weekly_losses": int(doc.get("weekly_losses", 0)),
+            "weekly_draws": int(doc.get("weekly_draws", 0)),
         })
     return results
 
 
 async def get_monthly_leaderboard(limit: int = 10) -> List[dict]:
-    """Return top users by monthly ETB wagered volume."""
+    """Return top users by monthly ETB wagered volume, including W/L."""
     results = []
     cursor = usersdb.find(
         {"user_id": {"$gt": 0}},
-        {"user_id": 1, "first_name": 1, "last_name": 1, "monthly_etb_volume": 1},
+        {"user_id": 1, "first_name": 1, "last_name": 1, "monthly_etb_volume": 1,
+         "monthly_wins": 1, "monthly_losses": 1},
     ).sort("monthly_etb_volume", -1).limit(limit)
     async for doc in cursor:
         first = doc.get("first_name") or ""
@@ -829,45 +861,100 @@ async def get_monthly_leaderboard(limit: int = 10) -> List[dict]:
             "user_id": doc["user_id"],
             "display_name": display_name,
             "monthly_etb_volume": float(doc.get("monthly_etb_volume", 0)),
+            "monthly_wins": int(doc.get("monthly_wins", 0)),
+            "monthly_losses": int(doc.get("monthly_losses", 0)),
         })
     return results
 
 
 async def reset_weekly_stats() -> int:
-    """Reset weekly ETB won and games played for all users. Returns modified count."""
+    """Reset weekly ETB won, games played, and W/L/D for all users. Returns modified count."""
     result = await usersdb.update_many(
         {},
-        {"$set": {"weekly_etb_won": 0, "weekly_games_played": 0}},
+        {"$set": {"weekly_etb_won": 0, "weekly_games_played": 0,
+                  "weekly_wins": 0, "weekly_losses": 0, "weekly_draws": 0}},
     )
     return getattr(result, "modified_count", 0)
 
 
 async def reset_monthly_stats() -> int:
-    """Reset monthly ETB volume for all users. Returns modified count."""
+    """Reset monthly ETB volume and W/L for all users. Returns modified count."""
     result = await usersdb.update_many(
         {},
-        {"$set": {"monthly_etb_volume": 0}},
+        {"$set": {"monthly_etb_volume": 0, "monthly_wins": 0, "monthly_losses": 0}},
     )
     return getattr(result, "modified_count", 0)
 
 
-async def add_weekly_activity(user_id: int, etb_won: float = 0, games_played: int = 0, etb_volume: float = None):
-    """Increment weekly and monthly activity stats for a user.
+async def add_weekly_activity(
+    user_id: int,
+    etb_won: float = 0,
+    games_played: int = 0,
+    etb_volume: float = None,
+    wins: int = 0,
+    losses: int = 0,
+    draws: int = 0,
+    etb_spent: float = 0.0,
+):
+    """Increment weekly, monthly, and lifetime activity stats for a user.
 
-    etb_won: ETB won (for weekly board ranking).
-    etb_volume: total ETB wagered (for monthly board ranking). Defaults to etb_won when omitted.
+    etb_won: ETB won this game (prize for win; 0 for loss/draw).
+    etb_volume: ETB wagered (monthly ranking). Defaults to etb_won when omitted.
+    wins/losses/draws: outcome counter (pass exactly 1 per call).
+    etb_spent: ETB entry fee paid (0 when XCoin was used).
     """
     if etb_volume is None:
         etb_volume = etb_won
+
+    inc: dict = {
+        "weekly_etb_won": float(etb_won),
+        "weekly_games_played": int(games_played),
+        "monthly_etb_volume": float(etb_volume),
+        # lifetime
+        "games_played": int(games_played),
+    }
+    if etb_won > 0:
+        inc["total_etb_won"] = float(etb_won)
+    if etb_spent > 0:
+        inc["total_etb_spent"] = float(etb_spent)
+    if wins > 0:
+        inc["wins"] = wins
+        inc["weekly_wins"] = wins
+        inc["monthly_wins"] = wins
+    if losses > 0:
+        inc["losses"] = losses
+        inc["weekly_losses"] = losses
+        inc["monthly_losses"] = losses
+    if draws > 0:
+        inc["draws"] = draws
+        inc["weekly_draws"] = draws
+
+    await usersdb.update_one({"user_id": user_id}, {"$inc": inc}, upsert=True)
+
+
+async def record_game_played(user_id: int) -> None:
+    """Record that the user actually played a game today (required for Day-7 free ticket)."""
+    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
     await usersdb.update_one(
         {"user_id": user_id},
-        {
-            "$inc": {
-                "weekly_etb_won": float(etb_won),
-                "weekly_games_played": int(games_played),
-                "monthly_etb_volume": float(etb_volume),
-            }
-        },
+        {"$set": {"last_played_date": today}},
+        upsert=True,
+    )
+
+
+async def record_lottery_ticket_purchase(user_id: int, etb_spent: float = 0.0) -> None:
+    """Increment lottery_tickets_bought and total_etb_spent for a user."""
+    inc: dict = {"lottery_tickets_bought": 1}
+    if etb_spent > 0:
+        inc["total_etb_spent"] = float(etb_spent)
+    await usersdb.update_one({"user_id": user_id}, {"$inc": inc}, upsert=True)
+
+
+async def record_lottery_win(user_id: int) -> None:
+    """Increment lottery_wins for a user."""
+    await usersdb.update_one(
+        {"user_id": user_id},
+        {"$inc": {"lottery_wins": 1}},
         upsert=True,
     )
 

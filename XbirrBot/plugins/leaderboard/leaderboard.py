@@ -2,13 +2,14 @@
 
 Provides weekly/monthly ETB leaderboards and a daily streak mechanic:
 
-- **Weekly leaderboard**: ranks players by total ETB won and games played
-  during the current week.
+- **Weekly leaderboard**: ranks players by total ETB won (wins) and by games
+  played (most active), during the current week.
 - **Monthly leaderboard**: ranks players by ETB volume for the current month.
 - **Daily streak**: users earn XCoin bonuses for consecutive days of activity;
   claiming is idempotent within a calendar day (midnight EAT resets the day).
   Reward tiers: days 1–3 → +1 🪙, days 4–6 → +3 🪙, day 7+ → +5 🪙 (plus a
-  free 10 ETB lottery ticket on every 7th day).
+  free 10 ETB lottery ticket on every 7th day, only if the user played a game
+  that day).
 """
 from __future__ import annotations
 
@@ -22,6 +23,7 @@ from XbirrBot.utils.database import (
     get_streak_info,
     get_user_rank_weekly,
     get_weekly_leaderboard,
+    get_weekly_leaderboard_by_activity,
     reset_monthly_stats,
     reset_weekly_stats,
     update_streak_activity,
@@ -122,6 +124,14 @@ def _next_milestone(streak: int) -> tuple:
     return next_m, 5
 
 
+def _wl_str(entry: dict, prefix: str = "weekly") -> str:
+    """Return compact W/L/D string like '5W / 1L / 0D'."""
+    w = int(entry.get(f"{prefix}_wins", 0))
+    l = int(entry.get(f"{prefix}_losses", 0))
+    d = int(entry.get(f"{prefix}_draws", 0))
+    return f"{w}W / {l}L / {d}D"
+
+
 # ---------------------------------------------------------------------------
 # Service functions
 # ---------------------------------------------------------------------------
@@ -143,36 +153,37 @@ async def get_leaderboard_hub_text(
     lines = [
         _.get("lb_hub_title", "🏆 xbirr Champions"),
         "",
-        _.get("lb_hub_weekly_header", "Weekly Top 10 — ETB won + games played"),
+        _.get("lb_hub_weekly_header", "Weekly Top 10 — ETB Won"),
         sep,
     ]
 
     # find user's own stats from the board if present
     user_etb = 0.0
-    user_games = 0
+    user_wl = "0W / 0L / 0D"
     for i, entry in enumerate(board[:10], start=1):
         name = entry.get("display_name") or f"User {entry.get('user_id', '')}"
         etb = float(entry.get("weekly_etb_won", 0))
-        games = int(entry.get("weekly_games_played", 0))
+        wl = _wl_str(entry)
         if i == 1:
             lines.append(
-                _.get("lb_hub_entry_leader", "{rank}. {name} – {etb} ETB │ {games} games 👑").format(
-                    rank=i, name=name, etb=f"{etb:.0f}", games=games
+                _.get("lb_hub_entry_leader", "{rank}. {name} – {etb} ETB │ {wl} 👑").format(
+                    rank=i, name=name, etb=f"{etb:.0f}", wl=wl
                 )
             )
         else:
             lines.append(
-                _.get("lb_hub_entry", "{rank}. {name} – {etb} ETB │ {games} games").format(
-                    rank=i, name=name, etb=f"{etb:.0f}", games=games
+                _.get("lb_hub_entry", "{rank}. {name} – {etb} ETB │ {wl}").format(
+                    rank=i, name=name, etb=f"{etb:.0f}", wl=wl
                 )
             )
         if entry.get("user_id") == user_id:
-            user_etb, user_games = etb, games
+            user_etb = etb
+            user_wl = wl
 
     rank_str = _ordinal(user_rank) if user_rank else "unranked"
     lines.append(
-        _.get("lb_hub_your_rank", "Your rank: {rank} ({etb} ETB, {games} games)").format(
-            rank=rank_str, etb=f"{user_etb:.0f}", games=user_games
+        _.get("lb_hub_your_rank", "Your rank: #{rank} — {etb} ETB won │ {wl}").format(
+            rank=rank_str, etb=f"{user_etb:.0f}", wl=user_wl
         )
     )
     lines.append(sep)
@@ -194,6 +205,7 @@ async def get_leaderboard_hub_text(
 async def get_weekly_board_text(
     _: dict = None,
     get_weekly_fn=get_weekly_leaderboard,
+    get_weekly_active_fn=get_weekly_leaderboard_by_activity,
 ) -> str:
     if _ is None:
         _ = {}
@@ -202,30 +214,64 @@ async def get_weekly_board_text(
     lines = [
         _.get("lb_weekly_title", "📅 Weekly Leaderboard"),
         "",
-        _.get("lb_weekly_subheader", "Top 10 by ETB won + games played:"),
+        _.get("lb_weekly_subheader_etb", "🏅 Top 10 by ETB Won:"),
         sep,
     ]
 
     if not board:
         lines.append(_.get("lb_weekly_empty", "No activity this week yet."))
-        return "\n".join(lines)
+    else:
+        for i, entry in enumerate(board[:10], start=1):
+            name = entry.get("display_name") or f"User {entry.get('user_id', '')}"
+            etb = float(entry.get("weekly_etb_won", 0))
+            wl = _wl_str(entry)
+            if i == 1:
+                lines.append(
+                    _.get("lb_weekly_entry_leader", "{rank}. {name} – {etb} ETB │ {wl} 👑").format(
+                        rank=i, name=name, etb=f"{etb:.0f}", wl=wl
+                    )
+                )
+            else:
+                lines.append(
+                    _.get("lb_weekly_entry", "{rank}. {name} – {etb} ETB │ {wl}").format(
+                        rank=i, name=name, etb=f"{etb:.0f}", wl=wl
+                    )
+                )
 
-    for i, entry in enumerate(board[:10], start=1):
-        name = entry.get("display_name") or f"User {entry.get('user_id', '')}"
-        etb = float(entry.get("weekly_etb_won", 0))
-        games = int(entry.get("weekly_games_played", 0))
-        if i == 1:
-            lines.append(
-                _.get("lb_weekly_entry_leader", "{rank}. {name} – {etb} ETB │ {games} games 👑").format(
-                    rank=i, name=name, etb=f"{etb:.0f}", games=games
+    # Most Active section
+    active_board = []
+    if get_weekly_active_fn:
+        try:
+            active_board = await get_weekly_active_fn() or []
+        except Exception:
+            active_board = []
+
+    lines += [
+        "",
+        sep,
+        _.get("lb_weekly_subheader_active", "🎮 Most Active Players:"),
+        sep,
+    ]
+
+    if not active_board:
+        lines.append(_.get("lb_weekly_empty", "No activity this week yet."))
+    else:
+        for i, entry in enumerate(active_board[:5], start=1):
+            name = entry.get("display_name") or f"User {entry.get('user_id', '')}"
+            games = int(entry.get("weekly_games_played", 0))
+            wl = _wl_str(entry)
+            if i == 1:
+                lines.append(
+                    _.get("lb_weekly_entry_active_leader", "{rank}. {name} – {games} games │ {wl} 👑").format(
+                        rank=i, name=name, games=games, wl=wl
+                    )
                 )
-            )
-        else:
-            lines.append(
-                _.get("lb_weekly_entry", "{rank}. {name} – {etb} ETB │ {games} games").format(
-                    rank=i, name=name, etb=f"{etb:.0f}", games=games
+            else:
+                lines.append(
+                    _.get("lb_weekly_entry_active", "{rank}. {name} – {games} games │ {wl}").format(
+                        rank=i, name=name, games=games, wl=wl
+                    )
                 )
-            )
 
     return "\n".join(lines)
 
@@ -244,7 +290,7 @@ async def get_monthly_board_text(
     lines = [
         _.get("lb_monthly_title", "🗓 Monthly Leaderboard — {month}").format(month=month_label),
         "",
-        _.get("lb_monthly_subheader", "Top 10 by ETB volume:"),
+        _.get("lb_monthly_subheader", "Top 10 by ETB Volume:"),
         sep,
     ]
 
@@ -254,16 +300,17 @@ async def get_monthly_board_text(
         for i, entry in enumerate(board[:10], start=1):
             name = entry.get("display_name") or f"User {entry.get('user_id', '')}"
             volume = float(entry.get("monthly_etb_volume", 0))
+            wins = int(entry.get("monthly_wins", 0))
             if i == 1:
                 lines.append(
-                    _.get("lb_monthly_entry_leader", "{rank}. {name} – {volume} ETB volume 👑").format(
-                        rank=i, name=name, volume=f"{volume:.0f}"
+                    _.get("lb_monthly_entry_leader", "{rank}. {name} – {volume} ETB │ {wins}W 👑").format(
+                        rank=i, name=name, volume=f"{volume:.0f}", wins=wins
                     )
                 )
             else:
                 lines.append(
-                    _.get("lb_monthly_entry", "{rank}. {name} – {volume} ETB volume").format(
-                        rank=i, name=name, volume=f"{volume:.0f}"
+                    _.get("lb_monthly_entry", "{rank}. {name} – {volume} ETB │ {wins}W").format(
+                        rank=i, name=name, volume=f"{volume:.0f}", wins=wins
                     )
                 )
 
@@ -359,6 +406,7 @@ async def process_claim_bonus(
         days = int(result.get("streak_days", 1))
         xcoin = int(result.get("xcoin_reward", 1))
         free_ticket = bool(result.get("free_ticket", False))
+        is_7day_milestone = days >= 7 and days % 7 == 0
 
         if free_ticket:
             return _.get(
@@ -369,6 +417,16 @@ async def process_claim_bonus(
                 "• FREE 10 ETB Lottery ticket added! 🎟\n"
                 "• Badge earned: 🔥 \"7-Day Warrior\"\n"
                 "• Spin reward unlocked (coming soon) 🎰",
+            ).format(days=days, xcoin=xcoin)
+
+        if is_7day_milestone:
+            # Day-7 milestone but user didn't play a game today
+            return _.get(
+                "lb_claim_warrior_no_play",
+                "🔥 Day {days} streak bonus claimed!\n\n"
+                "• +{xcoin} 🪙 XCoins added\n"
+                "⚠️ Play a game today to earn the FREE 10 ETB lottery ticket "
+                "on your next 7-day milestone!",
             ).format(days=days, xcoin=xcoin)
 
         next_day = days + 1
