@@ -1,8 +1,8 @@
 name: 🇺🇸 English
 
 # ─── Start Messages ─────────────────────────────────────────
-start_1: "👋 <b>Hey {0}!</b>\n\nI'm <b>{1}</b> — your versatile Telegram bot! 🤖\n\nHit /help to see what I can do ✨"
-start_2: "👋 <b>Hey!</b> Thanks for adding me to <b>{0}</b>! 🎉\n\nType /help to get started or /settings to configure me ⚙️"
+start_1: "👋 <b>Hey {0}!</b>\n\nI'm <b>{1}</b> — Ethiopia's gaming & lottery bot! 🇪🇹\n\nWin real Birr by playing games, joining lottery pools, and topping the leaderboard. 🏆\n\nHit /help to get started ✨"
+start_2: "👋 <b>Hey!</b> Thanks for adding me to <b>{0}</b>! 🎉\n\nI'm xbirr — Ethiopia's gaming & lottery bot. 🇪🇹\nPlayers can win real Birr right here in Telegram!\n\nUse /help to explore or /settings to configure ⚙️"
 
 # ─── Help Messages ──────────────────────────────────────────
 help_1: "📊 <b><u>General Commands</u></b>\n\n/start — Start the bot\n/help — View this help menu\n/ping — Check bot response time\n/id — Get chat or user ID\n/info — Show user info\n/alive — Check bot status\n/ask — Ask AI a question\n/stats — View bot statistics\n/language — Change bot language"
