@@ -1,0 +1,318 @@
+name: 🇪🇹 አማርኛ
+
+# ─── Start Messages ─────────────────────────────────────────
+start_1: "👋 <b>ሰላም {0}!</b>\n\nእኔ <b>{1}</b> ነኝ — ሁለገብ የቴሌግራም ቦት! 🤖\n\nምን ማድረግ እንደምችል ለማየት /help ይጫኑ ✨"
+start_2: "👋 <b>ሰላም!</b> <b>{0}</b> ላይ ስለጨምሩኝ አመሰግናለሁ! 🎉\n\nለመጀመር /help ወይም ለማዋቀር /settings ይጠቀሙ ⚙️"
+
+# ─── Help Messages ──────────────────────────────────────────
+help_1: "📊 <b><u>አጠቃላይ ትዕዛዞች</u></b>\n\n/start — ቦቱን ጀምር\n/help — ይህን የእርዳታ ምናሌ ይመልከቱ\n/ping — የቦቱን ምላሽ ጊዜ ያረጋግጡ\n/id — የቻት ወይም የተጠቃሚ መለያ ያግኙ\n/info — የተጠቃሚ መረጃ አሳይ\n/alive — የቦት ሁኔታ ያረጋግጡ\n/ask — AI-ን ጥያቄ ጠይቁ\n/stats — የቦት ስታቲስቲክስ ይመልከቱ\n/language — የቦቱን ቋንቋ ቀይሩ"
+help_2: "🔐 <b><u>የሱዶ ትዕዛዞች</u></b>\n\n/broadcast — መልዕክት አሰራጭ\n/send — ወደ ቻት መልዕክት ላክ\n/react — ለመልዕክት ምላሽ ስጥ\n/blacklistchat — ቻት ወደ ጥቁር ዝርዝር አስገባ\n/whitelistchat — ቻት ከጥቁር ዝርዝር አውጣ\n/blacklistedchat — ጥቁር ዝርዝር ቻቶችን አሳይ\n/block — ተጠቃሚ አግድ\n/unblock — ተጠቃሚ ከአግዳሚ ፍቅ\n/blockedusers — የታገዱ ተጠቃሚዎችን አሳይ\n/logs — የቦት ምዝግቦ ፍጠር\n/logger — ምዝገባ አብር/አጥፋ\n/maintenance — የጥገና ሁነታ አብር/አጥፋ\n/restart — ቦቱን ደግሞ ጀምር\n/concurrent — የተግባር ስታቲስቲክስ\n/sudolist — የሱዶ ተጠቃሚዎች ዝርዝር\n/addsudo — የሱዶ ተጠቃሚ ጨምር\n/delsudo — የሱዶ ተጠቃሚ አስወግድ"
+help_3: "⚙️ <b><u>ቅንብሮች</u></b>\n\n/language — የቦቱን ቋንቋ ቀይሩ\n/settings — የቅንብር ፓናል ክፈት"
+help_4: "ℹ️ <b><u>ስለ ቦቱ</u></b>\n\n/alive — ቦቱ በይነ-መረብ ላይ እንደሆነ ያረጋግጡ\n/stats — የቦት ስታቲስቲክስ ይመልከቱ\n/concurrent — ተደጋጋሚ ተግባር ስታቲስቲክስ"
+help_5: "💰 <b><u>የዋሌት ትዕዛዞች</u></b>\n\n/wallet — ዋሌቱን ክፈት\n/deposit — ETB አስቀምጥ\n/withdraw — ETB አውጣ\n/balance — ETB እና XCoin ሒሳብ ያረጋግጡ"
+help_6: "🎲 <b><u>የጨዋታ ትዕዛዞች</u></b>\n\n/games — ያሉ ጨዋታዎችን ይፈልጉ\n/lottery — ወደ ሎተሪ ስብስብ ይቀላቀሉ\n/xo — ቲክ-ታክ-ቶ ይጫወቱ (5 ETB)\n/rps — ሮክ-ወረቀት-ሚስማር ይጫወቱ (5 ETB)\n/numberguess — ቁጥር መገመቻ ይጫወቱ (5 ETB)"
+
+# ─── Ping ────────────────────────────────────────────────────
+ping_1: "🏓 <b>ፖንግ!</b>\n\n<b>የምላሽ ጊዜ:</b> <code>{0}ms</code>"
+ping_2: "⏳ ፒንግ እያደረገ…"
+
+# ─── Settings ────────────────────────────────────────────────
+settings_1: "⚙️ <b>{0} ቅንብሮች</b>"
+settings_2: "🌐 <b>ቋንቋ:</b> {0}"
+
+# ─── Error ───────────────────────────────────────────────────
+error_1: "💀 ይቅርታ፣ ጥያቄዎን በሚያስኬዱበት ጊዜ ስህተት ተፈጠረ።\n\nስህተቱ: <code>{0}</code>"
+
+# ─── General (used by decorators) ────────────────────────────
+general_1: "🤔 ለተጠቃሚ መልዕክት ምላሽ ይስጡ ወይም የተጠቃሚ ስም/ID ይስጡ።"
+general_2: "🤔 ተጠቃሚ አልተገኘም።"
+general_3: "🤖 ትዕዛዞችን እንደ ስም-አልባ አስተዳዳሪ እየላኩ ነው። እባክዎ የአስተዳዳሪ ትዕዛዞችን ለመጠቀም በስምዎ ይላኩ።"
+general_4: "🔒 ይህን ትዕዛዝ ለመጠቀም የአስተዳዳሪ መብት ያስፈልግዎታል።"
+
+# ─── Language ────────────────────────────────────────────────
+lang_1: "🌐 ለ <b>{0}</b> (መለያ: <code>{1}</code>) ቋንቋ ይምረጡ።"
+lang_2: "✅ ቋንቋ ተቀይሯል!"
+lang_3: "💀 ቋንቋ መቀየር አልተሳካም።"
+lang_4: "🤔 ቀድሞ ይህን ቋንቋ እየተጠቀሙ ነው።"
+
+# ─── Stats ───────────────────────────────────────────────────
+gstats_1: "📊 {0} ስታቲስቲክስ እያገኘ…"
+gstats_2: "📊 {0} ስታቲስቲክስ ለማረጋገጥ ቁልፎቹን ጫኑ።"
+gstats_3: "<b><u>{0} ስታቲስቲክስ:</u></b>\n\n<b>ቻቶች:</b> <code>{1}</code>\n<b>ተጠቃሚዎች:</b> <code>{2}</code>\n<b>ጥያቄዎች:</b> <code>{3}</code>\n<b>ሞጁሎች:</b> <code>{4}</code>\n<b>ሱዶ ተጠቃሚዎች:</b> <code>{5}</code>\n<b>የታገዱ:</b> <code>{6}</code>"
+gstats_4: "🔒 ይህ ቁልፍ ለሱዶ ተጠቃሚዎች ብቻ ነው።"
+gstats_5: "<b><u>{0} የስርዓት ስታቲስቲክስ:</u></b>\n\n<b>ሞጁሎች:</b> <code>{1}</code>\n<b>መድረክ:</b> <code>{2}</code>\n<b>RAM:</b> <code>{3}</code>\n<b>አካላዊ ኮሮች:</b> <code>{4}</code>\n<b>ጠቅላላ ኮሮች:</b> <code>{5}</code>\n<b>CPU ፍጥነት:</b> <code>{6}</code>\n\n<b>Python:</b> <code>{7}</code>\n<b>Pyrogram:</b> <code>{8}</code>\n\n<b>ማከማቻ ጠቅላላ:</b> <code>{9} GiB</code>\n<b>ማከማቻ ጥቅም ላይ:</b> <code>{10} GiB</code>\n<b>ማከማቻ ነፃ:</b> <code>{11} GiB</code>\n\n<b>አገልግሎት ያገኙ ቻቶች:</b> <code>{12}</code>\n<b>አገልግሎት ያገኙ ተጠቃሚዎች:</b> <code>{13}</code>\n<b>የታገዱ ተጠቃሚዎች:</b> <code>{14}</code>\n<b>ሱዶ ተጠቃሚዎች:</b> <code>{15}</code>\n\n<b>DB መጠን:</b> <code>{16} MB</code>\n<b>DB ማከማቻ:</b> <code>{17} MB</code>\n<b>DB ስብስቦች:</b> <code>{18}</code>\n<b>DB ቁልፎች:</b> <code>{19}</code>"
+
+# ─── Stats Buttons ───────────────────────────────────────────
+SA_B_1: "አጠቃላይ ስታቲስቲክስ"
+SA_B_2: "☁️ ስርዓት"
+SA_B_3: "🔮 አጠቃላይ"
+
+# ─── Sudo ────────────────────────────────────────────────────
+sudo_1: "🤔 {0} ቀድሞ ሱዶ ተጠቃሚ ነው።"
+sudo_2: "✅ {0} ወደ ሱዶ ተጠቃሚዎች ዝርዝር ታከለ!"
+sudo_3: "🤔 {0} ሱዶ ተጠቃሚ አይደለም።"
+sudo_4: "✅ {0} ከሱዶ ተጠቃሚዎች ዝርዝር ተወግዷል።"
+sudo_5: "<u><b>🥀 ባለቤት:</b></u>\n"
+sudo_6: "\n<u><b>✨ ሱዶ ተጠቃሚዎች:</b></u>\n"
+sudo_7: "📭 ሱዶ ተጠቃሚዎች አልተገኙም።"
+sudo_8: "💀 ስራ አልተሳካም።"
+
+# ─── Block ───────────────────────────────────────────────────
+block_1: "🤔 {0} ቀድሞ ታግዷል።"
+block_2: "🚫 {0} አሁን ታግዷል።"
+block_3: "🤔 {0} በታገዱ ተጠቃሚዎች ዝርዝር ውስጥ የለም።"
+block_4: "✅ {0} ታለቀቀ።"
+block_5: "📭 የታገዱ ተጠቃሚዎች አልተገኙም።"
+block_6: "⏳ የታገዱ ተጠቃሚዎች ዝርዝር እያገኘ…"
+block_7: "<b>🚫 የታገዱ ተጠቃሚዎች:</b>\n\n"
+
+# ─── Blacklist ───────────────────────────────────────────────
+black_1: "<b>አጠቃቀም:</b>\n\n/blacklistchat [ቻት ID]"
+black_2: "🤔 ይህ ቻት ቀድሞ ጥቁር ዝርዝር ላይ ነው።"
+black_3: "✅ ቻት ወደ ጥቁር ዝርዝር ገባ።"
+black_4: "<b>አጠቃቀም:</b>\n\n/whitelistchat [ቻት ID]"
+black_5: "🤔 ይህ ቻት ጥቁር ዝርዝር ላይ የለም።"
+black_6: "✅ ቻት ከጥቁር ዝርዝር ተወገደ።"
+black_7: "📋 ጥቁር ዝርዝር ቻቶች:\n\n"
+black_8: "📭 {0} ላይ ጥቁር ዝርዝር ቻቶች የሉም።"
+black_9: "💀 የሆነ ስህተት ተፈጠረ።"
+
+# ─── Maintenance ─────────────────────────────────────────────
+maint_1: "<b>አጠቃቀም:</b>\n/maintenance [enable | disable]"
+maint_2: "🔧 {0} የጥገና ሁነታ ነቅቷል።"
+maint_3: "✅ {0} የጥገና ሁነታ ጠፍቷል።"
+maint_4: "🤔 የጥገና ሁነታ ቀድሞ ነቅቷል።"
+maint_5: "🤔 የጥገና ሁነታ ቀድሞ ጠፍቷል።"
+
+# ─── Logger ──────────────────────────────────────────────────
+log_1: "<b>አጠቃቀም:</b>\n/logger [enable | disable]"
+log_2: "✅ ምዝገባ ነቅቷል።"
+log_3: "🔇 ምዝገባ ጠፍቷል።"
+
+# ─── Broadcast ───────────────────────────────────────────────
+broad_1: "📢 ስርጭት ጀምሯል…"
+broad_2: "<b>አጠቃቀም:</b>\n\n/broadcast [መልዕክት ወይም ለመልዕክት ምላሽ ይስጡ]"
+broad_3: "✅ ወደ {0} ቻቶች ተሰራጨ {1} ፒኖች።"
+broad_4: "✅ ወደ {0} ተጠቃሚዎች ተሰራጨ።"
+broad_8: "🤔 ሊሰራጭ የሚገባ ነገር ይስጡ!"
+
+# ─── Server / Restart / Logs ─────────────────────────────────
+server_1: "💀 ምዝግቦ ማግኘት አልተሳካም።"
+server_8: "🔄 {0} ደግሞ እየጀምረ ነው… እባክዎ ይጠብቁ።"
+
+# ─── Send ────────────────────────────────────────────────────
+send_1: "📨 መልዕክት እየተላከ…"
+send_2: "<b>አጠቃቀም:</b>\n\n<code>/send [ቻት_ID ወይም @ተጠቃሚ_ስም] [መልዕክት]</code>\n<code>/send [ቻት_ID ወይም @ተጠቃሚ_ስም]</code> (ለመልዕክት ምላሽ)\n\nአማራጭ ምልክቶች: <code>-pin</code>, <code>-pinloud</code>"
+send_3: "✅ ወደ <b>{0}</b> መልዕክት ተላከ።"
+send_4: "❌ ወደ <b>{0}</b> መልዕክት መላክ አልተሳካም።\n\nስህተቱ: <code>{1}</code>"
+send_5: "🤔 ሊላክ የሚገባ ነገር ይስጡ!"
+send_6: "✅ ወደ <b>{0}</b> መልዕክት ተላከ እና ተሰካ።"
+send_7: "✅ ወደ <b>{0}</b> ለመልዕክት {1} ምላሽ ሆኖ ተላከ።"
+
+# ─── React ───────────────────────────────────────────────────
+react_1: "<b>አጠቃቀም:</b>\n\n<code>/react [ቻት_ID ወይም @ተጠቃሚ_ስም] [የመልዕክት_ID] [ኢሞጂ]</code>"
+react_2: "✅ ለመልዕክት <b>{1}</b> ወደ <b>{2}</b> {0} ምላሽ ተሰጠ።"
+react_3: "❌ ወደ <b>{0}</b> ምላሽ መስጠት አልተሳካም።\n\nስህተቱ: <code>{1}</code>"
+
+# ─── Buttons ─────────────────────────────────────────────────
+CLOSE_BUTTON: "↻ ዝጋ ↻"
+BACK_BUTTON: "↻ ተመለስ ↻"
+BACK_PAGE: "◁"
+
+# ─── Maintenance fallback ───────────────────────────────────
+maintenance_1: "🔧 {0} እየተጠገነ ነው፣ ትንሽ ቆይተው ደግሞ ይሞክሩ።\nቦት ID = {1}"
+
+# ─── Help (additional) ───────────────────────────────────────
+help_menu_title: "📚 <b>{0} — የእርዳታ ምናሌ</b>\n\nለመጀመር ከታች ምድብ ይምረጡ።"
+help_group_msg: "የእርዳታ ምናሌ ለማየት ከታች ጫኑ።"
+help_not_found: "የእርዳታ ጽሁፍ አልተገኘም።"
+
+# ─── Alive ───────────────────────────────────────────────────
+alive_1: "✅ <b>{0}</b> ነቅቷል!\n\n<b>የሥራ ጊዜ:</b> <code>{1}</code>"
+
+# ─── Info ────────────────────────────────────────────────────
+info_1: "<b>ℹ️ የተጠቃሚ መረጃ</b>\n\n"
+info_2: "<b>የመጀመሪያ ስም:</b> {0}\n"
+info_3: "<b>የአባት ስም:</b> {0}\n"
+info_4: "<b>የተጠቃሚ ID:</b> <code>{0}</code>\n"
+info_5: "<b>ተጠቃሚ ስም:</b> @{0}\n"
+info_6: "<b>የተጠቃሚ ሊንክ:</b> <a href='tg://user?id={0}'>ሊንክ</a>\n"
+info_7: "<b>ቦት ነው:</b> አዎ\n"
+info_8: "<b>ፕሪሚየም:</b> አዎ\n"
+info_9: "❌ ተጠቃሚ አልተገኘም።"
+info_10: "ለተጠቃሚ ምላሽ ይስጡ ወይም የተጠቃሚ ID/ስም ይስጡ።"
+
+# ─── Ask ─────────────────────────────────────────────────────
+ask_1: "⚠️ AI API አልተዋቀረም። ይህን ባህሪ ለማስቻል <code>AI_API_TOKEN</code> ያዘጋጁ።"
+ask_2: "<b>አጠቃቀም:</b> <code>/ask [ጥያቄዎ]</code>"
+ask_3: "🤔 እያሰበ…"
+ask_4: "❌ ስህተቱ: <code>{0}</code>"
+
+# ─── ID ──────────────────────────────────────────────────────
+id_1: "👤 <b>ተጠቃሚ:</b> {0}\n🆔 <b>የተጠቃሚ ID:</b> <code>{1}</code>"
+id_2: "👤 <b>የእርስዎ ID:</b> <code>{0}</code>\n💬 <b>የቻት ID:</b> <code>{1}</code>"
+id_3: "💬 <b>የቻት ID:</b> <code>{0}</code>"
+
+# ─── Concurrent Stats ────────────────────────────────────────
+concurrent_stats_1: "⚡ <b>ተደጋጋሚ ተግባር ስታቲስቲክስ</b>\n\n<b>ንቁ ስራዎች:</b> <code>{0}</code>\n<b>ጠቅላላ የተሰሩ ትዕዛዞች:</b> <code>{1}</code>\n<b>ከፍተኛ ተደጋጋሚ:</b> <code>{2}</code>"
+concurrent_stats_2: "\n<b>የትዕዛዝ ዝርዝር:</b>\n"
+concurrent_stats_3: "  • <code>{0}</code>: {1}\n"
+
+# ─── Onboarding ──────────────────────────────────────────────
+onboard_1: "📲 <b>የክፍያ ዘዴዎን ያዋቅሩ</b>\n\nከታች የሚፈልጉትን ዘዴ ይምረጡ።\nሁለቱንም ኋላ በ 👤 መገለጫ ማከል ወይም መቀየር ይችላሉ።"
+onboard_2: "💳 <b>የቴሌብር ቁጥሮን ያስገቡ</b>\nቅርፅ: 09XXXXXXXX ወይም +2519XXXXXXXX\n\nቁጥሩን እንደ መልዕክት ይላኩ፣ ወይም ዝለል ይጫኑ።"
+onboard_3: "🏦 <b>የCBE ሒሳብ ቁጥሮን ያስገቡ</b>\nቅርፅ: 13-አሃዝ የሒሳብ ቁጥር\n\nቁጥሩን እንደ መልዕክት ይላኩ፣ ወይም ዝለል ይጫኑ።"
+onboard_4: "✅ <b>ዝግጅቶ ጨርሰዋል!</b>\n\nበ 👤 መገለጫ ውስጥ ቴሌብር/CBE የክፍያ ዘዴ ማስተሳሰር ማንኛውም ጊዜ ይቻላል።"
+onboard_5: "ዝግጅት ዘለለ"
+onboard_6: "⚠️ ልክ ያልሆነ ቅርፅ። ሕጋዊ የኢትዮጵያ ቁጥር ያስገቡ (09XXXXXXXX ወይም +2519XXXXXXXX)።"
+onboard_7: "✅ ቴሌብር ተያይዟል: <code>{0}</code>\nይህን በ 👤 መገለጫ ውስጥ ማንኛውም ጊዜ መቀየር ይችላሉ።"
+onboard_8: "⚠️ የCBE ሒሳብ ቁጥሮች 13 አሃዝ ናቸው። እባክዎ ያረጋግጡ እና ደግሞ ይሞክሩ።"
+onboard_9: "✅ CBE ሒሳብ ተያይዟል: <code>{0}</code>\nይህን በ 👤 መገለጫ ውስጥ ማንኛውም ጊዜ መቀየር ይችላሉ።"
+onboard_back: "👋 <b>ወደ xbirr እንኳን ደህና መጡ!</b>\n\nእውነተኛ ብር በጨዋታ ያሸንፉ እና ሎተሪ ውስጥ ይቀላቀሉ፣ ቀጥታ በቴሌግራም። 🇪🇹"
+
+# ─── Start (welcome text) ────────────────────────────────────
+start_new: "🎉 <b>ወደ xbirr እንኳን ደህና መጡ!</b>\nወደ xbirr እንኳን ደህና መጡ!\n\n💸 በቴሌብር ወይም CBE ይክፈሉ\n🎲 ጨዋታዎችን ይጫወቱ ወይም ሎተሪ ይቀላቀሉ\n🏆 እውነተኛ ብር ያሸንፉ ወይም XCoins ይሰብስቡ\n\n💡 የቴሌብር/CBE ክፍያ ዘዴ ማስተሳሰር አስፈላጊ አይደለም — አሁን ዝለሉ እና ኋላ በ መገለጫ ውስጥ ያስገቡ።"
+start_return: "👋 <b>እንኳን ተመለሱ, {0}!</b>\n\n🎯 ለሚቀጥለው xbirr ዙር ዝግጁ ናችሁ?\nትዕዛዞች እና ጠቃሚ ምክሮ ለ {1} /help ይጠቀሙ።"
+
+# ─── Games lobby ────────────────────────────────────────────
+games_lobby: "🎲 <b>xbirr ጨዋታዎች</b>\n\nሽልማት ዝርዝሮቹን ለማየት ጨዋታ ይምረጡ:"
+games_xo_btn: "🔴 XO (ቲክ-ታክ-ቶ)"
+games_rps_btn: "✂️ ሮክ-ወረቀት-ሚስማር"
+games_ng_btn: "🔢 ቁጥር መገመቻ (1–100)"
+games_soon_btn: "🚧 ተጨማሪ ጨዋታዎች ቀርቧሉ…"
+games_main_menu_btn: "🔙 ዋና ምናሌ"
+games_coming_soon_alert: "🚧 ቀርቧሉ! ያጥቡ።"
+
+# ─── Lottery lobby ──────────────────────────────────────────
+lottery_lobby_title: "🎟 <b>xbirr ሎተሪ</b>\n\nንቁ ስብስቦች:"
+lottery_pool_row: "🟢 {0} │ {1} ተጫዋቾች │ ድምር: {2:.2f} ETB │ ሚዘጋ {3}"
+lottery_join_btn_5: "5 ETB ስብስብ ተቀላቀሉ"
+lottery_join_btn_10: "10 ETB ስብስብ ተቀላቀሉ"
+lottery_join_btn_25: "25 ETB ስብስብ ተቀላቀሉ"
+lottery_my_tickets_btn: "🎫 የኔ ትኬቶች"
+lottery_past_results_btn: "📜 ያለፉ ውጤቶች"
+lottery_rules_btn: "📋 ደንቦች"
+lottery_back_games_btn: "🔙 ጨዋታዎች"
+lottery_main_menu_btn: "🏠 ዋና ምናሌ"
+lottery_join_header: "🎟 <b>{0}</b>\n\nአሁናዊ ድምር: {1:.2f} ETB\nከእርስዎ በኋላ: {2:.2f} ETB\nቀን: {3}\n\nቢያንስ {4} ተጫዋቾች ያስፈልጋሉ።\nለእያንዳንዱ ዕጣ ፈንታ ከፍተኛ {5} ትኬቶች።"
+lottery_pay_etb_btn: "💵 ETB ይክፈሉ"
+lottery_pay_xcoin_btn: "🪙 XCoin ይክፈሉ"
+lottery_back_lobby_btn: "🔙 የሎተሪ ሎቢ"
+lottery_ticket_confirmed: "🎟 ገቡ! ትኬት #{0}\n{1} │ ድምር: {2:.2f} ETB │ {3} ተጫዋቾች\nዕጣ: {4}\n\nፈጣን ዕድል! 🍀"
+lottery_add_ticket_btn: "➕ ሌላ ትኬት ጨምር (+{0:.0f} ETB)"
+lottery_my_tickets_btn2: "🎫 የኔ ትኬቶች"
+lottery_active_tickets_none: "🎫 <b>ንቁ ትኬቶች</b>\n\nእስካሁን ንቁ ትኬቶች የሉዎትም።"
+lottery_active_tickets_header: "🎫 <b>ንቁ ትኬቶች</b>\n\n"
+lottery_results_header: "📜 <b>ያለፉ የሎተሪ ውጤቶች</b>"
+lottery_results_cancelled: "{0} — ተሰርዟል (ከ{1} ያነሱ ተጫዋቾች)"
+lottery_results_winner: "{0} — አሸናፊ ትኬት #{1} │ ሽልማት: {2:.2f} ETB"
+lottery_results_none: "ምንም ውጤት የለም።"
+lottery_rules_text: "📋 <b>የሎተሪ ደንቦች</b>\n\n1) የገቢ ክፍያ = 1 ትኬት። ለእያንዳንዱ ዕጣ ፈንታ ከፍተኛ {0} ትኬቶች።\n2) ዕጣ ፈንታ በተቀጠረ ጊዜ ወይም አስተዳዳሪ ሲፈጽም ይሰራል።\n3) ቢያንስ {1} ተጫዋቾች ያስፈልጋሉ፤ አለዚያ ዕጣ ፈንታ ተሰርዞ ይመለሳል።\n4) ሽልማት = የጠቅላላ ድምር 90%።\n5) አሸናፊ በዳሰሱ ምርጫ ይሾጣል።\n6) ክፍያ ይሰናዳና አስተዳዳሪ ያሳውቃል።"
+lottery_unsupported_pool: "ያልተደገፈ ስብስብ"
+lottery_ticket_purchased: "ትኬት ተገዛ"
+
+# ─── Wallet - Deposit ────────────────────────────────────────
+wallet_deposit_1: "➕ <b>ገንዘብ ያስቀምጡ</b>\n\nቢያንስ: 5 ETB\nየክፍያ ዘዴ ይምረጡ:"
+wallet_deposit_2: "✅ ተመርጧል: {0}\n\nTxID አሁን ይላኩ።"
+wallet_deposit_3: "ያልተደገፈ ዘዴ"
+wallet_deposit_4: "❌ TxID ረጅም ነው። ቢበዛ 64 ቁምፊ ያለው TxID ያስገቡ።"
+wallet_deposit_5: "❌ ውስጣዊ ስህተት ምክንያት ማስቀመጥ አልተሳካም። እባክዎ ደግሞ ይሞክሩ።"
+wallet_deposit_6: "❌ ማስቀመጥ ማረጋገጥ አልተሳካም።\nምክንያት: {0}"
+wallet_deposit_7: "✅ ማስቀመጥ ተረጋገጠ!\n\nመጠን: {0} ETB\nዘዴ: {1}\nTxID: {2}\nአዲስ ሒሳብ: {3} ETB"
+
+# ─── Wallet - Withdraw ────────────────────────────────────────
+wallet_withdraw_1: "⚠️ ቢያንስ የማውጣቻ ገንዘብ 10 ETB ነው። ሒሳብዎ: {0} ETB።"
+wallet_withdraw_2: "⚠️ ቴሌብር ወይም CBE ቀድሞ ወደ መገለጫዎ ያስተሳስሩ።"
+wallet_withdraw_3: "📤 <b>ገንዘብ አውጡ</b>\n\nያለ ሒሳብ: {0} ETB\nቢያንስ ማውጫ: 10 ETB\n\nየሚያወጡትን መጠን ያስገቡ:"
+wallet_withdraw_4: "📤 <b>ማውጫ አረጋግጡ</b>\n\nመጠን: {0} ETB\nሂደት: ከ24 ሰዓት ውስጥ\nከተላከ በኋላ መሰረዝ አይቻልም።"
+wallet_withdraw_5: "ያልተደገፈ ዘዴ"
+wallet_withdraw_6: "የማውጫ ክፍለ ጊዜ አለቀ። ደግሞ ይሞክሩ።"
+wallet_withdraw_7: "ውስጣዊ ስህተት። ደግሞ ይሞክሩ።"
+wallet_withdraw_8: "❌ ውስጣዊ ስህተት ምክንያት ማውጣት አልተሳካም። እባክዎ ደግሞ ይሞክሩ።"
+wallet_withdraw_9: "✅ የማውጫ ጥያቄ ቀረበ!\n\nመጠን: {0} ETB\nዘዴ: {1} {2}\nዋቢ: {3}\n\nአስተዳዳሪ ከ24 ሰዓት ውስጥ ያስኬዳል።\nቀሪ ሒሳብ: {4} ETB"
+wallet_withdraw_10: "ማውጫ ተጠየቀ"
+wallet_profile_error: "❌ መገለጫዎን ማግኘት አልተሳካም። ደግሞ ይሞክሩ።"
+
+# ─── Wallet - Exchange (XCoin) ────────────────────────────────
+wallet_exchange_1: "💱 <b>ምንዛሪ</b>\n\nፍጥነት: {0} XCoins = 1 ETB\n\nየምንዛሪ አቅጣጫ ይምረጡ:"
+wallet_exchange_2: "🪙 <b>XCoin → ETB</b>\n\nፍጥነት: {0} XCoins = 1 ETB\nቢያንስ: ከ{1} XCoins በላይ\n\nXCoin ሒሳብዎ: <b>{2} 🪙</b>\n\nሊቀይሩት የሚፈልጉት XCoins መጠን ያስገቡ:"
+wallet_exchange_3: "💵 <b>ETB → XCoin</b>\n\nፍጥነት: 1 ETB = {0} XCoins\nቢያንስ: ከ{1} ETB በላይ\n\nETB ሒሳብዎ: <b>{2} ETB</b>\n\nሊቀይሩት የሚፈልጉት ETB መጠን ያስገቡ:"
+wallet_exchange_4: "⚠️ እባክዎ ትክክለኛ ቁጥር ያስገቡ።"
+wallet_exchange_5: "✅ <b>ምንዛሪ ተሳካ!</b>\n\nያወጡት: {0} XCoins 🪙\nደረሰ: {1} ETB\n\nአዲስ XCoin ሒሳብ: {2} 🪙\nአዲስ ETB ሒሳብ: {3} ETB"
+wallet_exchange_6: "✅ <b>ምንዛሪ ተሳካ!</b>\n\nያወጡት: {0} ETB\nደረሰ: {1} XCoins 🪙\n\nአዲስ ETB ሒሳብ: {2} ETB\nአዲስ XCoin ሒሳብ: {3} 🪙"
+
+# ─── Wallet - Shared buttons ──────────────────────────────────
+wallet_btn_telebirr: "💳 ቴሌብር"
+wallet_btn_cbe: "🏦 CBE"
+wallet_btn_cancel: "❌ ሰርዝ"
+wallet_btn_back: "🔙 ተመለስ"
+wallet_btn_main: "🔙 ዋሌት"
+wallet_btn_send_telebirr: "💳 ወደ ቴሌብር ላክ"
+wallet_btn_send_cbe: "🏦 ወደ CBE ላክ"
+wallet_btn_xcoin_to_etb: "🪙 XCoin → ETB"
+wallet_btn_etb_to_xcoin: "💵 ETB → XCoin"
+
+# ─── Leaderboard - Buttons ────────────────────────────────────
+lb_btn_weekly: "📅 ሳምንታዊ ሰሌዳ"
+lb_btn_monthly: "🗓 ወርሃዊ ንጉስ/ንግሥት"
+lb_btn_streak: "🎯 የኔ ተከታታይነት"
+lb_btn_claim_bonus: "🎁 ዕለታዊ ጉርሻ ጠይቅ"
+lb_btn_claim_today: "🎁 የዛሬ ጉርሻ ጠይቅ"
+lb_btn_main_menu: "🔙 ዋና ምናሌ"
+lb_btn_leaderboard: "🔙 ሰሌዳ"
+lb_btn_back: "🔙 ተመለስ"
+lb_error: "⚠️ ጥያቄዎን ማስኬድ አልተሳካም። ደግሞ ይሞክሩ።"
+
+# ─── Leaderboard - Hub display ────────────────────────────────
+lb_hub_title: "🏆 xbirr ሻምፒዮኖች"
+lb_hub_weekly_header: "ሳምንታዊ ቱዋ 10 — ETB አሸናፊ"
+lb_hub_separator: "━━━━━━━━━━━━━━━━━━━"
+lb_hub_entry: "{rank}. {name} – {etb} ETB │ {wl}"
+lb_hub_entry_leader: "{rank}. {name} – {etb} ETB │ {wl} 👑"
+lb_hub_your_rank: "የእርስዎ ደረጃ: #{rank} — {etb} ETB አሸናፊ │ {wl}"
+lb_hub_streak: "🔥 የእርስዎ ተከታታይነት: {days} ቀናት"
+lb_hub_next_milestone: "ቀጣይ ማስተካከያ: ቀን {day} → +{reward} 🪙 XCoins"
+
+# ─── Leaderboard - Weekly board ───────────────────────────────
+lb_weekly_title: "📅 ሳምንታዊ ሰሌዳ"
+lb_weekly_subheader_etb: "🏅 ቱዋ 10 ETB አሸናፊዎች:"
+lb_weekly_subheader_active: "🎮 ትኩረት ወዳዶ ተጫዋቾች:"
+lb_weekly_empty: "ይህ ሳምንት ምንም እንቅስቃሴ የለም።"
+lb_weekly_entry: "{rank}. {name} – {etb} ETB │ {wl}"
+lb_weekly_entry_leader: "{rank}. {name} – {etb} ETB │ {wl} 👑"
+lb_weekly_entry_active: "{rank}. {name} – {games} ጨዋታዎች │ {wl}"
+lb_weekly_entry_active_leader: "{rank}. {name} – {games} ጨዋታዎች │ {wl} 👑"
+
+# ─── Leaderboard - Monthly board ──────────────────────────────
+lb_monthly_title: "🗓 ወርሃዊ ሰሌዳ — {month}"
+lb_monthly_subheader: "ቱዋ 10 ETB መጠን:"
+lb_monthly_empty: "ይህ ወር ምንም እንቅስቃሴ የለም።"
+lb_monthly_entry: "{rank}. {name} – {volume} ETB │ {wins}W"
+lb_monthly_entry_leader: "{rank}. {name} – {volume} ETB │ {wins}W 👑"
+lb_monthly_prize_pool: "🏅 የሽልማት ገንዘብ: ቱዋ 3 በወር መጨረሻ XCoin ጉርሻ ያገኛሉ።"
+lb_monthly_prizes: "🥇 1ኛ: +50 🪙  🥈 2ኛ: +25 🪙  🥉 3ኛ: +10 🪙"
+
+# ─── Leaderboard - Streak display ─────────────────────────────
+lb_streak_title: "🔥 ዕለታዊ ተከታታይነትዎ"
+lb_streak_current: "አሁናዊ: {days} ቀናት  │  ምርጡ: {best} ቀናት"
+lb_streak_reward_tiers: "የሽልማት ደረጃዎች (ኢን XCoins 🪙):\n• ቀናት 1–3:   +1 🪙 ለቀን\n• ቀናት 4–6:   +3 🪙 ለቀን\n• ቀን 7:      +5 🪙 + ነፃ 10 ETB ሎተሪ ትኬት 🎟 (ያ ቀን ጨዋታ ይጫወቱ!)\n• ቀን 7+:     +5 🪙/ቀን፣ 7-ቀን ትኬቶች ሳምንታዊ ይደራቀቃሉ"
+lb_streak_warning: "⚠️ አንድ ቀን ጠፍቶ = ተከታታይነት ወደ 0 ይመለሳል።\nEAT እኩለ ሌሊት ቀናቱን ያስጀምራል።\n🎟 ነፃ ቀን-7 ትኬት ያ ቀን ቢያንስ አንድ ጨዋታ ይጠይቃል።"
+lb_streak_last_active: "መጨረሻ ንቁ: {date}"
+lb_streak_last_active_today: "መጨረሻ ንቁ: {date} ✅"
+lb_streak_never_active: "መጨረሻ ንቁ: ፈፅሞ አይደለም"
+
+# ─── Leaderboard - Claim bonus ────────────────────────────────
+lb_claim_already: "✅ ዛሬ ቀድሞ ጠይቀዋል!\nለቀን {day} ጉርሻ (+{reward} 🪙) ነገ ይምለሱ።"
+lb_claim_success: "🔥 ተከታታይነት ጉርሻ ተጠይቆ!\n\nቀን {days} → +{xcoin} 🪙 XCoins ታከለ\nነገ ይምለሱ — ቀን {next_day} ይሰጣል {next_reward} 🪙!"
+lb_claim_warrior_7day: "🎉 7-ቀን ተዋጊ! ፈቃቅ ሆንህ!\n\nቀን {days} ጉርሻ:\n• +{xcoin} 🪙 XCoins\n• ነፃ 10 ETB ሎተሪ ትኬት ታከለ! 🎟\n• ሜዳሊያ ተሰጠ: 🔥 \"7-ቀን ተዋጊ\"\n• ስፒን ሽልማት ተከፈተ (ቀርቧሉ) 🎰"
+lb_claim_warrior_no_play: "🔥 ቀን {days} ተከታታይነት ጉርሻ ተጠይቆ!\n\n• +{xcoin} 🪙 XCoins ታከለ\n⚠️ ለቀጣዩ 7-ቀን ማስተካከያዎ ነፃ 10 ETB ሎተሪ ትኬት ለማግኘት ዛሬ ጨዋታ ይጫወቱ!"
+lb_claim_error: "⚠️ {reason}"
+
+# ─── Referral ─────────────────────────────────────────────────
+referral_share_text: "🎲 xbirr ይቀላቀሉ — የኢትዮጵያ ጌሚንግ ቦት! እውነተኛ ብር ያሸንፉ። የመጀመሪያ ጨዋታዎን ሲጫወቱ +5 XCoins ነፃ ያግኙ!"
+referral_bonus_notif: "🎉 የሪፈራ ጉርሻ ተከፈተ!\n\nየመጀመሪያ ማስቀመጫዎ ተረጋግጧል።\nከሪፈሬዎ የእንኳን ደህና መጡ ጉርሻ <b>+{0} 🪙 XCoins</b> ተሸልምዋል!"
+referral_bonus_notif_referrer: "🎉 ሪፈርዎ ፍሬ አፈራ!\n\n<b>{0}</b> የመጀመሪያ ማስቀመጫ አደረጉ።\nየሪፈር ሽልማት <b>+{1} 🪙 XCoins</b> አግኝዋቸዋል!"
+referral_error: "⚠️ ሪፈር ማጠናቀቅ አልተሳካም። እባክዎ ድጋፍ ያነጋግሩ።"
+
+# ─── System / Error messages ──────────────────────────────────
+connection_error: "⚠️ የግንኙነት ስህተት ተፈጠረ። ትንሽ ቆይተው ደግሞ ይሞክሩ።"
