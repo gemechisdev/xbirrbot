@@ -253,7 +253,7 @@ synchronous callback:
 
 | Method | Pattern | Notes |
 |---|---|---|
-| Telebirr | `^(?:09\d{8}\|+2519\d{8})$` | 10-digit local format **or** +251 international; spaces stripped before matching |
+| Telebirr | `^(?:09\d{8}` &#124; `\+2519\d{8})$` | 10-digit local format **or** +251 international; spaces stripped before matching |
 | CBE | `^\d{13}$` | Exactly 13 digits; spaces stripped before matching |
 
 Both validators strip all spaces before applying the regex.  Formatted values
@@ -539,8 +539,8 @@ They can be converted to/from ETB at a fixed rate.
 | Constant | Value | Meaning |
 |---|---|---|
 | `XCOIN_PER_ETB` | 3 | 1 ETB = 3 XCoins |
-| `XCOIN_MIN_CONVERT` | 10 | Minimum to convert XCoin→ETB is **strictly greater than** 10 XCoins (i.e., ≥ 11) |
-| `ETB_MIN_CONVERT` | 5 | Minimum to convert ETB→XCoin is **strictly greater than** 5 ETB (i.e., > 5.0) |
+| `XCOIN_MIN_CONVERT` | 10 | Conversion amount must be **> 10** XCoins (i.e., at least 11 whole XCoins) |
+| `ETB_MIN_CONVERT` | 5 | Conversion amount must be **> 5** ETB (fractional amounts above 5.0 are allowed) |
 
 ### XCoin → ETB conversion (`convert_xcoin_to_etb`)
 
