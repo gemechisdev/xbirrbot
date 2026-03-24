@@ -420,7 +420,8 @@ should:
    to send a "10 minutes remaining" alert to all ticket holders.
 2. At draw time: call `prepare_draw_result(pool_id)` to compute and stage the result.
 3. Either:
-   - **Auto-approve mode:** immediately call `approve_draw_result(pool_id, admin_id=BOT_ID, approved=True)`.
+   - **Auto-approve mode:** immediately call `approve_draw_result(pool_id, admin_id=<bot_user_id>, approved=True)`  
+     (use the bot's own Telegram user ID as the `admin_id`; retrieve it at startup via the messaging platform API).
    - **Admin-review mode:** send the pending result to an admin channel; wait for  
      an admin callback before calling `approve_draw_result`.
 
