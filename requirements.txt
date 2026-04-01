@@ -8,7 +8,7 @@ pyyaml==6.0.1
 aiohttp==3.9.3
 aiofiles
 gitpython
-Pillow==9.5.0
+Pillow==12.2.0
 pykeyboard
 psutil
 fastapi
