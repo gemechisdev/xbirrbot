@@ -4,7 +4,7 @@ pymongo[srv]
 dnspython==2.3.0
 python-dotenv
 httpx==0.25.2
-pyyaml==6.0.1
+pyyaml==6.0.3
 aiohttp==3.9.3
 aiofiles
 gitpython
