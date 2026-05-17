@@ -1,4 +1,4 @@
-pyrotgfork[fast]==2.2.21
+pyrotgfork[fast]==2.2.24
 motor
 pymongo[srv]
 dnspython==2.3.0
